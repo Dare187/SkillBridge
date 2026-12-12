@@ -19,50 +19,49 @@ const pkceChallenge = (verifier: string) => createHash("sha256").update(verifier
  * Start an OAuth flow: a single-use random state (stored hashed, tied to this profile and platform,
  * valid for 10 minutes) plus a PKCE verifier (stored encrypted). Returns the platform's consent URL.
  */
-export function beginConnection(profileId: string, platform: PlatformId): string {
+export async function beginConnection(profileId: string, platform: PlatformId): Promise<string> {
   const integration = integrations[platform];
   if (!integration || platformInfo(platform).status !== "available") {
     throw new IntegrationError("failed", `${platform} is not available`);
   }
-  const db = getDb();
-  db.delete(schema.oauthStates).where(lt(schema.oauthStates.createdAt, new Date(Date.now() - STATE_TTL_MS).toISOString())).run();
+  const db = await getDb();
+  await db.delete(schema.oauthStates).where(lt(schema.oauthStates.createdAt, new Date(Date.now() - STATE_TTL_MS).toISOString()));
 
   // Only the latest attempt per platform is valid.
-  db.delete(schema.oauthStates)
-    .where(and(eq(schema.oauthStates.profileId, profileId), eq(schema.oauthStates.platform, platform)))
-    .run();
+  await db.delete(schema.oauthStates)
+    .where(and(eq(schema.oauthStates.profileId, profileId), eq(schema.oauthStates.platform, platform)));
   const state = randomToken();
   const verifier = randomToken(48);
-  db.insert(schema.oauthStates)
-    .values({ stateHash: sha256(state), profileId, platform, codeVerifierEnc: encrypt(verifier), createdAt: now() })
-    .run();
+  await db.insert(schema.oauthStates)
+    .values({ stateHash: sha256(state), profileId, platform, codeVerifierEnc: encrypt(verifier), createdAt: now() });
   return integration.authorizeUrl({ state, redirectUri: redirectUri(platform), codeChallenge: pkceChallenge(verifier) });
 }
 
 /** Validate and consume a returned state. It must exist, be fresh, and match this profile and platform. */
-function consumeState(profileId: string, platform: PlatformId, state: string | null): string {
+async function consumeState(profileId: string, platform: PlatformId, state: string | null): Promise<string> {
   if (!state || state.length > 200) throw new IntegrationError("invalid_state", "missing state");
-  const db = getDb();
+  const db = await getDb();
   const hash = sha256(state);
-  const row = db.select().from(schema.oauthStates).where(eq(schema.oauthStates.stateHash, hash)).get();
+  const row = await db.select().from(schema.oauthStates).where(eq(schema.oauthStates.stateHash, hash)).limit(1).then((r) => r[0]);
   // Single use: delete before checking, so a replay always fails.
-  db.delete(schema.oauthStates).where(eq(schema.oauthStates.stateHash, hash)).run();
+  await db.delete(schema.oauthStates).where(eq(schema.oauthStates.stateHash, hash));
   if (!row) throw new IntegrationError("invalid_state", "unknown state");
   if (row.profileId !== profileId || row.platform !== platform) throw new IntegrationError("invalid_state", "state mismatch");
   if (Date.now() - Date.parse(row.createdAt) > STATE_TTL_MS) throw new IntegrationError("invalid_state", "state expired");
   return decrypt(row.codeVerifierEnc);
 }
 
-function getRow(profileId: string, platform: PlatformId) {
-  return getDb()
+async function getRow(profileId: string, platform: PlatformId) {
+  return await (await getDb())
     .select()
     .from(schema.connections)
     .where(and(eq(schema.connections.profileId, profileId), eq(schema.connections.platform, platform)))
-    .get();
+    .limit(1)
+    .then((r) => r[0]);
 }
 
-function saveTokens(id: string, tokens: TokenSet) {
-  getDb()
+async function saveTokens(id: string, tokens: TokenSet) {
+  await (await getDb())
     .update(schema.connections)
     .set({
       accessTokenEnc: encrypt(tokens.accessToken),
@@ -71,8 +70,7 @@ function saveTokens(id: string, tokens: TokenSet) {
       scopes: tokens.scopes.join(" "),
       updatedAt: now(),
     })
-    .where(eq(schema.connections.id, id))
-    .run();
+    .where(eq(schema.connections.id, id));
 }
 
 /**
@@ -90,22 +88,21 @@ export async function completeConnection(
 
   const error = params.get("error");
   // Validate state even for errors, so the stored state is consumed.
-  const verifier = consumeState(profileId, platform, params.get("state"));
+  const verifier = await consumeState(profileId, platform, params.get("state"));
   if (error) throw new IntegrationError(error === "access_denied" ? "denied" : "failed", `provider error: ${error.slice(0, 40)}`);
   const code = params.get("code");
   if (!code || code.length > 2000) throw new IntegrationError("failed", "missing code");
 
   const tokens = await integration.exchangeCode({ code, redirectUri: redirectUri(platform), codeVerifier: verifier });
 
-  const existing = getRow(profileId, platform);
+  const existing = await getRow(profileId, platform);
   const id = existing?.id ?? randomUUID();
   if (!existing) {
-    getDb()
+    await (await getDb())
       .insert(schema.connections)
-      .values({ id, profileId, platform, status: "connected", connectedAt: now(), updatedAt: now() })
-      .run();
+      .values({ id, profileId, platform, status: "connected", connectedAt: now(), updatedAt: now() });
   }
-  saveTokens(id, tokens);
+  await saveTokens(id, tokens);
   // The account is connected even if the first import fails; the person can retry the import.
   try {
     await importConnection(profileId, platform);
@@ -123,28 +120,27 @@ async function accessToken(row: ConnectionRow): Promise<string> {
   if (!expired) return decrypt(row.accessTokenEnc);
   if (!integration.refresh || !row.refreshTokenEnc) throw new IntegrationError("revoked", "expired without refresh token");
   const tokens = await integration.refresh(decrypt(row.refreshTokenEnc));
-  saveTokens(row.id, tokens);
+  await saveTokens(row.id, tokens);
   return tokens.accessToken;
 }
 
-function markProblem(row: ConnectionRow, error: unknown) {
+async function markProblem(row: ConnectionRow, error: unknown) {
   const ie = error instanceof IntegrationError ? error : new IntegrationError("failed", String(error));
-  getDb()
+  await (await getDb())
     .update(schema.connections)
     .set({ status: ie.code === "revoked" || ie.code === "denied" ? "needs_reconnect" : "error", lastError: ie.userMessage, updatedAt: now() })
-    .where(eq(schema.connections.id, row.id))
-    .run();
+    .where(eq(schema.connections.id, row.id));
 }
 
 /** Fetch fresh data from a connected account. Failures are recorded on that connection only. */
 export async function importConnection(profileId: string, platform: PlatformId): Promise<void> {
-  const row = getRow(profileId, platform);
+  const row = await getRow(profileId, platform);
   const integration = integrations[platform];
   if (!row || !integration) throw new IntegrationError("failed", "not connected");
   try {
     const token = await accessToken(row);
     const { externalId, data } = await integration.importData(token);
-    getDb()
+    await (await getDb())
       .update(schema.connections)
       .set({
         externalId,
@@ -156,11 +152,10 @@ export async function importConnection(profileId: string, platform: PlatformId):
         lastError: null,
         updatedAt: now(),
       })
-      .where(eq(schema.connections.id, row.id))
-      .run();
+      .where(eq(schema.connections.id, row.id));
   } catch (error) {
     logIntegrationError(platform, error);
-    markProblem(row, error);
+    await markProblem(row, error);
     throw error;
   }
 }
@@ -170,7 +165,7 @@ export async function importConnection(profileId: string, platform: PlatformId):
  * of imported data. Local deletion happens even if the platform can't be reached.
  */
 export async function disconnect(profileId: string, platform: PlatformId): Promise<{ revoked: boolean }> {
-  const row = getRow(profileId, platform);
+  const row = await getRow(profileId, platform);
   if (!row) return { revoked: true };
   let revoked = false;
   const integration = integrations[platform];
@@ -182,9 +177,9 @@ export async function disconnect(profileId: string, platform: PlatformId): Promi
       logIntegrationError(platform, error);
     }
   }
-  getDb().delete(schema.connections).where(eq(schema.connections.id, row.id)).run();
+  await (await getDb()).delete(schema.connections).where(eq(schema.connections.id, row.id));
   // Imported details also live on as evidence quotes in saved analyses: remove those too.
-  stripAccountEvidence(profileId, platform);
+  await stripAccountEvidence(profileId, platform);
   return { revoked };
 }
 
@@ -192,13 +187,12 @@ export async function disconnect(profileId: string, platform: PlatformId): Promi
  * Remove evidence that came from a platform from every saved skills analysis, and drop skills left
  * with no evidence. Used on disconnect, and for platforms whose data may only be kept for a while.
  */
-export function stripAccountEvidence(profileId: string, platform: PlatformId, onlyBefore?: string) {
+export async function stripAccountEvidence(profileId: string, platform: PlatformId, onlyBefore?: string) {
   const prefix = `account:${platform}:`;
-  const rows = getDb()
+  const rows = await (await getDb())
     .select()
     .from(schema.analyses)
-    .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, "skills")))
-    .all();
+    .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, "skills")));
   for (const row of rows) {
     if (onlyBefore && row.createdAt >= onlyBefore) continue;
     const data = row.data as { analysis?: { skills?: Array<{ evidence: Array<{ sourceId: string }> }> } };
@@ -208,38 +202,42 @@ export function stripAccountEvidence(profileId: string, platform: PlatformId, on
       .map((s) => ({ ...s, evidence: s.evidence.filter((e) => !e.sourceId.startsWith(prefix)) }))
       .filter((s) => s.evidence.length > 0);
     // An analysis with nothing left is deleted; the person can simply run it again.
-    if (kept.length === 0) getDb().delete(schema.analyses).where(eq(schema.analyses.id, row.id)).run();
-    else getDb().update(schema.analyses).set({ data: { ...data, analysis: { ...data.analysis, skills: kept } } }).where(eq(schema.analyses.id, row.id)).run();
+    if (kept.length === 0) await (await getDb()).delete(schema.analyses).where(eq(schema.analyses.id, row.id));
+    else await (await getDb()).update(schema.analyses).set({ data: { ...data, analysis: { ...data.analysis, skills: kept } } }).where(eq(schema.analyses.id, row.id));
   }
 }
 
 /** Imported data, honouring each platform's retention limit (expired data is deleted, not used). */
-function freshImport(row: ConnectionRow): ImportedData | null {
+async function freshImport(row: ConnectionRow): Promise<ImportedData | null> {
   const days = integrations[row.platform as PlatformId]?.retentionDays;
   if (days && row.importedAt && Date.now() - Date.parse(row.importedAt) > days * 86_400_000) {
-    getDb().update(schema.connections).set({ imported: null, importedAt: null, updatedAt: now() }).where(eq(schema.connections.id, row.id)).run();
+    await (await getDb()).update(schema.connections).set({ imported: null, importedAt: null, updatedAt: now() }).where(eq(schema.connections.id, row.id));
     return null;
   }
   return (row.imported as ImportedData | null) ?? null;
 }
 
-export function connectionRows(profileId: string) {
-  return getDb().select().from(schema.connections).where(eq(schema.connections.profileId, profileId)).all();
+export async function connectionRows(profileId: string) {
+  return await (await getDb()).select().from(schema.connections).where(eq(schema.connections.profileId, profileId));
 }
 
 /** Imported items for skill discovery, from healthy connections only. */
-export function connectionEvidence(profileId: string) {
-  return connectionRows(profileId)
-    .filter((r) => r.status === "connected")
-    .map((r) => ({ platform: r.platform as PlatformId, data: freshImport(r) }))
-    .filter((c): c is { platform: PlatformId; data: ImportedData } => !!c.data);
+export async function connectionEvidence(profileId: string) {
+  const rows = (await connectionRows(profileId)).filter((r) => r.status === "connected");
+  const out: Array<{ platform: PlatformId; data: ImportedData }> = [];
+  for (const r of rows) {
+    const data = await freshImport(r);
+    if (data) out.push({ platform: r.platform as PlatformId, data });
+  }
+  return out;
 }
 
 /** What the browser may see: no tokens, ever. */
-export function connectionViews(profileId: string): ConnectionView[] {
-  return connectionRows(profileId).map((r) => {
-    const data = freshImport(r);
-    return {
+export async function connectionViews(profileId: string): Promise<ConnectionView[]> {
+  const views: ConnectionView[] = [];
+  for (const r of await connectionRows(profileId)) {
+    const data = await freshImport(r);
+    views.push({
       platform: r.platform as PlatformId,
       status: r.status as ConnectionView["status"],
       displayName: r.displayName,
@@ -249,6 +247,7 @@ export function connectionViews(profileId: string): ConnectionView[] {
       itemCount: data?.items.length ?? 0,
       notes: data?.notes ?? [],
       lastError: r.lastError,
-    };
-  });
+    });
+  }
+  return views;
 }

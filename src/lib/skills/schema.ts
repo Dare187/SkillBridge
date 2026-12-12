@@ -39,9 +39,18 @@ export const modelSkillAnalysisSchema = z.object({
       confidence: z.enum(confidenceLevels),
       evidence: z.array(z.object({ sourceId: z.string(), quote: z.string() })),
       nextStep: z.string(),
+      /** The person didn't name this skill themselves; it was found in what they described. */
+      hidden: z.boolean(),
+      transferable: z.boolean(),
+      /** Where else the skill applies, e.g. "retail, office admin and customer support". */
+      transferableTo: z.string(),
     }),
   ),
   moreInfoRequests: z.array(z.string()),
+  /** Skills not yet shown that would widen the person's options. Never presented as skills they have. */
+  skillsToDevelop: z.array(z.object({ name: z.string(), reason: z.string() })),
+  /** Broad ways their skills could be used in work. Not job offers. */
+  careerApplications: z.array(z.object({ title: z.string(), explanation: z.string() })),
 });
 
 export type ModelSkillAnalysis = z.infer<typeof modelSkillAnalysisSchema>;
@@ -68,11 +77,23 @@ export const skillAnalysisSchema = z.object({
         confidence: z.enum(confidenceLevels),
         evidence: z.array(evidenceSchema).min(1).max(4),
         nextStep: z.string().max(240).nullable(),
+        // Added after the first release, so older saved analyses default these.
+        hidden: z.boolean().default(false),
+        transferable: z.boolean().default(false),
+        transferableTo: z.string().max(200).nullable().default(null),
       }),
     )
     .min(1)
     .max(15),
   moreInfoRequests: z.array(z.string().min(5).max(200)).max(3),
+  skillsToDevelop: z
+    .array(z.object({ name: z.string().min(2).max(60), reason: z.string().min(10).max(300) }))
+    .max(4)
+    .default([]),
+  careerApplications: z
+    .array(z.object({ title: z.string().min(3).max(80), explanation: z.string().min(10).max(300) }))
+    .max(4)
+    .default([]),
 });
 
 export type SkillAnalysis = z.infer<typeof skillAnalysisSchema>;
@@ -165,6 +186,9 @@ export function manualSkills(review: SkillReview) {
       confidence: "low" as Confidence,
       evidence: [] as IdentifiedSkill["evidence"],
       nextStep: null,
+      hidden: false,
+      transferable: false,
+      transferableTo: null,
       confirmed: true,
       editedByYou: false,
       addedByYou: true,

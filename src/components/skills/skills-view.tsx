@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
 
 import { SkillReviewCard, type ReviewAction } from "./skill-review-card";
+import { SkillsOverview } from "./skills-overview";
 
 type SkillsResponse = { result: StoredSkillAnalysis | null; review: SkillReview; stale: boolean; ready?: boolean; mode: "live" | "demo" };
 
@@ -187,7 +188,9 @@ export function SkillsView() {
         </Card>
       </div>
 
-      <p className="mt-8 max-w-3xl text-sm leading-relaxed text-muted">
+      <SkillsOverview analysis={analysis} decisions={decisions} />
+
+      <p className="mt-12 max-w-3xl text-sm leading-relaxed text-muted">
         Check each skill. <strong className="font-semibold text-espresso">Confirm</strong> the ones that are right,{" "}
         <strong className="font-semibold text-espresso">edit</strong> the name or wording, and{" "}
         <strong className="font-semibold text-espresso">remove</strong> anything that doesn&rsquo;t fit. Only confirmed
@@ -271,9 +274,12 @@ export function SkillsView() {
         </div>
       </div>
 
-      <Notice tone="sage" className="mt-8">
-        Next up: career paths that combine your confirmed skills with how you like to work. That step is being built now.
-      </Notice>
+      <div className="mt-8 flex flex-col gap-4 rounded-[var(--radius-card)] bg-sage-100 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm leading-relaxed text-sage-700">
+          Next: bring your skills together with how you like to work, and see directions worth exploring.
+        </p>
+        <ButtonLink href="/insights">See my combined profile</ButtonLink>
+      </div>
       <p className="mt-6 text-xs leading-relaxed text-muted">
         <Badge tone="neutral" className="mr-2">Key</Badge>
         <strong className="font-semibold">Demonstrated</strong>: shown in work you described, uploaded or connected.{" "}

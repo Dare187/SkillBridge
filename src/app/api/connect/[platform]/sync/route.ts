@@ -16,5 +16,5 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pl
     const ie = error instanceof IntegrationError ? error : new IntegrationError("failed", "sync");
     return jsonError(ie.code === "rate_limited" ? 429 : ie.code === "revoked" ? 401 : 502, ie.userMessage);
   }
-  return NextResponse.json({ connections: connectionViews(profile.id) });
+  return NextResponse.json({ connections: await connectionViews(profile.id) });
 }

@@ -10,5 +10,5 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const profile = await findProfile();
   if (!isPlatformId(platform) || !profile) return jsonError(404, "That account isn't connected.");
   const { revoked } = await disconnect(profile.id, platform);
-  return NextResponse.json({ revoked, connections: connectionViews(profile.id) });
+  return NextResponse.json({ revoked, connections: await connectionViews(profile.id) });
 }

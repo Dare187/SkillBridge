@@ -4,5 +4,5 @@ import { profileView } from "@/lib/server/profile-view";
 
 export async function GET() {
   const row = await findProfile();
-  return NextResponse.json(profileView(row ?? null));
+  return NextResponse.json(await profileView(row ?? null));
 }

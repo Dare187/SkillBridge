@@ -14,6 +14,6 @@ export async function PUT(request: Request) {
   if (data.links.length > existing && !canShareEvidence(profileAbout(profile))) {
     return jsonError(403, "Ask a parent or guardian to agree before you share files or links.");
   }
-  updateProfile(profile.id, { links: data });
+  await updateProfile(profile.id, { links: data });
   return NextResponse.json({ links: data.links });
 }

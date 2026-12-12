@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
-  serverExternalPackages: ["better-sqlite3", "mammoth", "unpdf"],
+  serverExternalPackages: ["pg", "@electric-sql/pglite", "mammoth", "unpdf"],
   partialPrefetching: true,
   poweredByHeader: false,
   async headers() {

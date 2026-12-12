@@ -8,12 +8,12 @@ import { listUploads, saveUpload, UploadError } from "@/lib/server/uploads";
 
 export async function GET() {
   const profile = await findProfile();
-  return NextResponse.json({ uploads: profile ? listUploads(profile.id) : [] });
+  return NextResponse.json({ uploads: profile ? await listUploads(profile.id) : [] });
 }
 
 export async function POST(request: Request) {
   const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > 6 * 1024 * 1024) return jsonError(413, "That file is too large. The limit is 5 MB.");
+  if (length > 5 * 1024 * 1024) return jsonError(413, "That file is too large. The limit is 4 MB.");
 
   let form: FormData;
   try {
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   }
   try {
     const upload = await saveUpload(profile.id, kind as UploadKind, file);
-    return NextResponse.json({ upload, uploads: listUploads(profile.id) }, { status: 201 });
+    return NextResponse.json({ upload, uploads: await listUploads(profile.id) }, { status: 201 });
   } catch (error) {
     if (error instanceof UploadError) return jsonError(error.status, error.message);
     console.error("[uploads]", error);

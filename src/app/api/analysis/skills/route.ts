@@ -10,8 +10,8 @@ import { discoveryInput, inputHash, latestSkillAnalysis, runSkillAnalysis, skill
 export async function GET() {
   const row = await findProfile();
   if (!row) return NextResponse.json({ result: null, review: {}, stale: false, ready: false, mode: aiMode() });
-  const input = discoveryInput(row);
-  const result = latestSkillAnalysis(row.id);
+  const input = await discoveryInput(row);
+  const result = await latestSkillAnalysis(row.id);
   return NextResponse.json({
     result,
     review: skillReview(row),

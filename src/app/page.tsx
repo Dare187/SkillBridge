@@ -16,8 +16,8 @@ const experienceKinds = [
 // The journey grouped into three phases, so it reads as a path rather than a checklist.
 const phases = [
   { name: "Discover", blurb: "Turn your story into evidence.", steps: journeySteps.slice(0, 3) },
-  { name: "Decide", blurb: "See where that evidence points.", steps: journeySteps.slice(3, 4) },
-  { name: "Develop", blurb: "Close the gap and prove it.", steps: journeySteps.slice(4) },
+  { name: "Decide", blurb: "See where that evidence points.", steps: journeySteps.slice(3, 5) },
+  { name: "Develop", blurb: "Close the gap and prove it.", steps: journeySteps.slice(5) },
 ];
 
 const outcomes = [

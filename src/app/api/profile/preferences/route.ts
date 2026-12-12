@@ -9,7 +9,7 @@ export async function PUT(request: Request) {
 
   const result = scorePreferences(data);
   const profile = await getOrCreateProfile();
-  updateProfile(profile.id, { preferenceAnswers: data, preferenceResult: result });
+  await updateProfile(profile.id, { preferenceAnswers: data, preferenceResult: result });
 
   return NextResponse.json({ answers: data, result });
 }

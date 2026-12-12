@@ -8,7 +8,7 @@ build practical proof of work.
 
 - Next.js (App Router) + TypeScript
 - Tailwind CSS v4 with an earthy design system (ivory, beige, terracotta, espresso, sage, gold) defined as tokens in `src/app/globals.css`; Italiana (thin display) for large headings, Jost for body text; arch frames as the signature shape
-- SQLite (better-sqlite3 + Drizzle ORM) for profiles; anonymous visitors are identified by an httpOnly cookie
+- Postgres + Drizzle ORM: a hosted Postgres (e.g. free Neon) when `DATABASE_URL` is set, otherwise an embedded Postgres (PGlite) so local development needs no setup; anonymous visitors are identified by an httpOnly cookie
 - Zod validates every request body (and, from Stage 3, every AI response)
 - AI calls run only on the server; API keys are never sent to the browser
 
@@ -22,7 +22,7 @@ npm run dev                  # http://localhost:3000
 
 Checks: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
 
-The database file is created automatically at `data/skillbridge.db` (override with `DATABASE_PATH`).
+Without `DATABASE_URL`, an embedded database is created automatically in `data/pglite` (override with `PGLITE_DATA_DIR`). Tables are created on first start.
 
 ## AI analysis
 
@@ -48,8 +48,7 @@ AI runs only on the server (`src/lib/ai/client.ts`, `src/lib/server/skills-servi
 ## Uploads, links and account connections
 
 - CV (PDF or DOCX) and portfolio files (PDF, DOCX, PNG, JPG, WebP), 5 MB each. Files are checked on the server
-  by their content, not their name, stored outside the web root with private permissions (`UPLOADS_DIR`,
-  default `./data/uploads`), and their text is extracted for the analysis.
+  by their content, not their name, stored in the database (never in a public folder), and their text is extracted for the analysis.
 - Public links are validated (correct site, public address, no credentials) and treated as self-reported.
 - Account connections (`src/lib/integrations/`, one service per platform) use official OAuth only:
   - **GitHub** (no scopes: public profile and repositories, read-only) and **YouTube** (`youtube.readonly`:
@@ -67,9 +66,18 @@ AI runs only on the server (`src/lib/ai/client.ts`, `src/lib/server/skills-servi
 
 ## Hosted demo
 
-The `Dockerfile` builds a production image; `railway.json` deploys it on Railway with a health check at
-`/api/health`. Mount a persistent volume at `/data` (database and uploads live there). Without
-`ANTHROPIC_API_KEY` the AI runs in labelled demo mode.
+Free option: **Vercel (Hobby) + Neon Postgres (free)**.
+
+1. Create a free Neon project and copy its **pooled** connection string.
+2. Import the GitHub repo in Vercel, choose the `demo` branch as the production branch, and add the
+   environment variable `DATABASE_URL` (the Neon string). Tables are created on the first request.
+3. Optional: `ANTHROPIC_API_KEY` (without it the AI runs in labelled demo mode), and for account
+   connections `SKILLBRIDGE_BASE_URL` (the Vercel URL), `SKILLBRIDGE_TOKEN_KEY`
+   (`openssl rand -base64 32`), `GITHUB_CLIENT_ID`/`SECRET`, `GOOGLE_CLIENT_ID`/`SECRET`.
+
+Uploads are limited to 4 MB to fit Vercel's request size limit. `/api/health` checks the database.
+The `Dockerfile` also runs the app on any Docker host (set `DATABASE_URL`, or mount `/data` for the
+embedded database).
 
 ## Project structure
 
@@ -90,7 +98,7 @@ src/
   lib/preferences/     work-preference questions + deterministic scoring
   lib/skills/          skills analysis schema, prompt, validation and demo mode
   lib/ai/              server-only Anthropic client and error mapping
-  lib/db/              SQLite schema and connection
+  lib/db/              Postgres schema, migrations and connection
   lib/server/          server-only helpers (session cookie, JSON parsing)
 ```
 

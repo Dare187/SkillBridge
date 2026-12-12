@@ -11,7 +11,7 @@ export async function PUT(request: Request) {
 
   const row = await findProfile();
   if (!row) return jsonError(409, "There are no skills to review yet.");
-  const analysis = latestSkillAnalysis(row.id);
+  const analysis = await latestSkillAnalysis(row.id);
   const review = { ...skillReview(row) };
 
   if (data.action === "add") {
@@ -21,7 +21,7 @@ export async function PUT(request: Request) {
     }
     if (Object.values(review).filter((d) => d.manual).length >= 20) return jsonError(409, "You can add up to 20 skills yourself.");
     review[id] = { status: "confirmed", name: data.name, explanation: data.explanation, manual: { category: data.category, createdAt: new Date().toISOString() } };
-    updateProfile(row.id, { skillReview: review });
+    await updateProfile(row.id, { skillReview: review });
     return NextResponse.json({ review });
   }
 
@@ -36,6 +36,6 @@ export async function PUT(request: Request) {
   else if (data.action === "remove" && review[data.skillId]?.manual) delete review[data.skillId];
   else review[data.skillId] = { ...review[data.skillId], status: data.action === "confirm" ? "confirmed" : "removed" };
 
-  updateProfile(row.id, { skillReview: review });
+  await updateProfile(row.id, { skillReview: review });
   return NextResponse.json({ review });
 }

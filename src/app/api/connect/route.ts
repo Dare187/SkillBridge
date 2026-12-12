@@ -6,5 +6,5 @@ import { findProfile } from "@/lib/server/session";
 /** Platforms with their honest status, and this person's connections (never tokens). */
 export async function GET() {
   const profile = await findProfile();
-  return NextResponse.json({ platforms: allPlatforms(), connections: profile ? connectionViews(profile.id) : [] });
+  return NextResponse.json({ platforms: allPlatforms(), connections: profile ? await connectionViews(profile.id) : [] });
 }

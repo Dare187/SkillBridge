@@ -3,18 +3,18 @@ export const uploadRules = {
   cv: {
     label: "CV",
     maxFiles: 1,
-    maxBytes: 5 * 1024 * 1024,
+    maxBytes: 4 * 1024 * 1024,
     accept: ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     types: ["pdf", "docx"],
-    hint: "PDF or Word (.docx), up to 5 MB",
+    hint: "PDF or Word (.docx), up to 4 MB",
   },
   portfolio: {
     label: "Portfolio",
     maxFiles: 6,
-    maxBytes: 5 * 1024 * 1024,
+    maxBytes: 4 * 1024 * 1024,
     accept: ".pdf,.docx,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp",
     types: ["pdf", "docx", "png", "jpg", "webp"],
-    hint: "PDF, Word or screenshots (PNG, JPG, WebP), up to 5 MB each, 6 files",
+    hint: "PDF, Word or screenshots (PNG, JPG, WebP), up to 4 MB each, 6 files",
   },
 } as const;
 

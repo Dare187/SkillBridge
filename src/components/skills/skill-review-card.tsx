@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 const confidenceInfo: Record<Confidence, { label: string; dots: number }> = {
   high: { label: "High confidence", dots: 3 },
   medium: { label: "Medium confidence", dots: 2 },
-  low: { label: "Emerging", dots: 1 },
+  low: { label: "Low confidence", dots: 1 },
 };
 
 export function ConfidenceMeter({ level }: { level: Confidence }) {
@@ -141,7 +141,21 @@ export function SkillReviewCard({
           </div>
         </form>
       ) : (
-        <p className="mt-3 leading-relaxed text-espresso-700">{explanation}</p>
+        <>
+          {skill.hidden || skill.transferable ? (
+            <p className="mt-3 flex flex-wrap gap-2">
+              {skill.hidden ? <Badge tone="terracotta">Hidden skill</Badge> : null}
+              {skill.transferable ? <Badge tone="neutral">Transferable</Badge> : null}
+            </p>
+          ) : null}
+          <p className="mt-3 leading-relaxed text-espresso-700">{explanation}</p>
+          {skill.transferableTo ? (
+            <p className="mt-2 text-sm text-muted">
+              <span className="font-semibold text-espresso">Also useful in: </span>
+              {skill.transferableTo}
+            </p>
+          ) : null}
+        </>
       )}
 
       {skill.nextStep && !editing ? (

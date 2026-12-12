@@ -7,6 +7,6 @@ export async function PUT(request: Request) {
   const { data, error } = await readJson(request, activityAnswersSchema);
   if (error) return error;
   const profile = await getOrCreateProfile();
-  updateProfile(profile.id, { activities: data });
+  await updateProfile(profile.id, { activities: data });
   return NextResponse.json({ activities: data });
 }

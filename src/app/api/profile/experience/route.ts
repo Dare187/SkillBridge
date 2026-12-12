@@ -8,7 +8,7 @@ export async function PUT(request: Request) {
   if (error) return error;
 
   const profile = await getOrCreateProfile();
-  updateProfile(profile.id, { experience: data });
+  await updateProfile(profile.id, { experience: data });
 
   return NextResponse.json({ experience: data, storyReadiness: experienceReadiness(data) });
 }

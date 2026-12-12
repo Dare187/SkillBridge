@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api-client";
-import { questions, settings, type SettingKey } from "@/lib/preferences/questions";
+import { questions, ratingScale, settings, type SettingKey } from "@/lib/preferences/questions";
 import type { PreferenceAnswers } from "@/lib/preferences/scoring";
 import type { ProfileView } from "@/lib/server/profile-view";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -11,14 +11,6 @@ import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
 import { Eyebrow } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
-
-const scale = [
-  { value: -2, label: "Very much A" },
-  { value: -1, label: "Somewhat A" },
-  { value: 0, label: "Both equally" },
-  { value: 1, label: "Somewhat B" },
-  { value: 2, label: "Very much B" },
-];
 
 type Draft = { scale: Record<string, number>; setting: SettingKey | null };
 
@@ -65,7 +57,7 @@ export function PreferenceQuiz() {
   }
 
   const q = questions[index];
-  const answered = q.kind === "scale" ? draft.scale[q.id] !== undefined : draft.setting !== null;
+  const answered = q.kind === "rating" ? draft.scale[q.id] !== undefined : draft.setting !== null;
   const isLast = index === questions.length - 1;
 
   async function submit() {
@@ -83,8 +75,9 @@ export function PreferenceQuiz() {
   return (
     <div className="max-w-2xl">
       <Notice className="mb-8">
-        This is a short reflection on how you like to work, not a personality test or clinical assessment. There are no
-        right or wrong answers, and your answers never limit which careers you can pursue.
+        Eight short statements about how you like to work, plus one about where. This is a reflection, not a clinical
+        or scientifically validated test. There are no right or wrong answers, and your answers never limit which
+        careers you can pursue.
       </Notice>
 
       <div className="mb-5">
@@ -104,58 +97,48 @@ export function PreferenceQuiz() {
 
       <Card className="p-5 sm:p-8">
         <fieldset>
-          <Eyebrow className="mb-3">{q.kind === "scale" ? "Choose where you sit" : "Pick one"}</Eyebrow>
-          <legend className="sr-only">{q.prompt}</legend>
+          <Eyebrow className="mb-3">{q.kind === "rating" ? "How much do you agree?" : "One last question"}</Eyebrow>
+          <legend className="sr-only">{q.kind === "rating" ? q.statement : q.prompt}</legend>
           <p className="font-display text-[1.9rem] leading-tight text-espresso sm:text-[2.25rem]" aria-hidden>
-            {q.prompt}
+            {q.kind === "rating" ? <>&ldquo;{q.statement}&rdquo;</> : q.prompt}
           </p>
 
-          {q.kind === "scale" ? (
-            <>
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <p className="rounded-[var(--radius-control)] border border-line bg-ivory p-4 text-sm leading-relaxed text-espresso-700">
-                  <span className="mr-1.5 font-display text-lg text-terracotta-700">A</span> {q.a}
-                </p>
-                <p className="rounded-[var(--radius-control)] border border-line bg-ivory p-4 text-sm leading-relaxed text-espresso-700">
-                  <span className="mr-1.5 font-display text-lg text-terracotta-700">B</span> {q.b}
-                </p>
-              </div>
-              <div className="mt-6 grid grid-cols-5 gap-1 sm:gap-2" role="radiogroup" aria-label="Your answer">
-                {scale.map((option) => {
-                  const on = draft.scale[q.id] === option.value;
-                  return (
-                    <label
-                      key={option.value}
+          {q.kind === "rating" ? (
+            <div className="mt-6 grid grid-cols-5 gap-1 sm:gap-2" role="radiogroup" aria-label="Your answer">
+              {ratingScale.map((option) => {
+                const on = draft.scale[q.id] === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    className={cn(
+                      "flex cursor-pointer flex-col items-center gap-2 rounded-[var(--radius-control)] border px-1 py-3 text-center text-[11px] font-medium leading-tight transition-colors has-focus-visible:ring-2 has-focus-visible:ring-terracotta sm:px-2 sm:text-sm",
+                      on
+                        ? "border-terracotta bg-terracotta-50 text-terracotta-700"
+                        : "border-line bg-paper text-muted hover:border-line-strong hover:bg-sand",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={q.id}
+                      value={option.value}
+                      checked={on}
+                      onChange={() => setDraft({ ...draft, scale: { ...draft.scale, [q.id]: option.value } })}
+                      className="sr-only"
+                    />
+                    <span
+                      aria-hidden
                       className={cn(
-                        "flex cursor-pointer flex-col items-center gap-2 rounded-[var(--radius-control)] border px-1 py-3 text-center text-[11px] font-medium leading-tight transition-colors has-focus-visible:ring-2 has-focus-visible:ring-terracotta sm:px-2 sm:text-sm",
-                        on
-                          ? "border-terracotta bg-terracotta-50 text-terracotta-700"
-                          : "border-line bg-paper text-muted hover:border-line-strong hover:bg-sand",
+                        "flex size-5 items-center justify-center rounded-full border-2 transition-colors",
+                        on ? "border-terracotta" : "border-taupe",
                       )}
                     >
-                      <input
-                        type="radio"
-                        name={q.id}
-                        value={option.value}
-                        checked={on}
-                        onChange={() => setDraft({ ...draft, scale: { ...draft.scale, [q.id]: option.value } })}
-                        className="sr-only"
-                      />
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "flex size-5 items-center justify-center rounded-full border-2 transition-colors",
-                          on ? "border-terracotta" : "border-taupe",
-                        )}
-                      >
-                        {on ? <span className="size-2.5 rounded-full bg-terracotta" /> : null}
-                      </span>
-                      {option.label}
-                    </label>
-                  );
-                })}
-              </div>
-            </>
+                      {on ? <span className="size-2.5 rounded-full bg-terracotta" /> : null}
+                    </span>
+                    {option.label}
+                  </label>
+                );
+              })}
+            </div>
           ) : (
             <div className="mt-6 grid gap-3" role="radiogroup" aria-label="Your answer">
               {(Object.entries(settings) as [SettingKey, string][]).map(([key, label]) => {
