@@ -3,28 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Briefcase, Compass, Hammer, LayoutDashboard, Map, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Container } from "@/components/ui/container";
 import { ButtonLink } from "@/components/ui/button";
 import { Logo } from "./logo";
-
-const marketingNav = [
-  { href: "/#problem", label: "The problem" },
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#what-you-get", label: "Why SkillBridge" },
-];
-
-/** The seven places in the app. Every item leads to a working page. */
-export const appNav: Array<{ href: string; label: string; short: string; icon: LucideIcon; match: string[] }> = [
-  { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, match: ["/dashboard", "/report"] },
-  { href: "/skills", label: "Discover Skills", short: "Skills", icon: Sparkles, match: ["/skills", "/experience", "/preferences", "/insights"] },
-  { href: "/careers", label: "Career Paths", short: "Careers", icon: Compass, match: ["/careers"] },
-  { href: "/roadmap", label: "My Roadmap", short: "Roadmap", icon: Map, match: ["/roadmap"] },
-  { href: "/proof-of-work", label: "Proof of Work", short: "Proof", icon: Hammer, match: ["/proof-of-work"] },
-  { href: "/opportunities", label: "Opportunities", short: "Jobs", icon: Briefcase, match: ["/opportunities"] },
-  { href: "/profile", label: "My Profile", short: "Profile", icon: UserRound, match: ["/profile"] },
-];
+import { appNav, marketingNav } from "./nav";
 
 const isActive = (path: string, match: string[]) => match.some((m) => path === m || path.startsWith(`${m}/`));
 
@@ -39,6 +23,76 @@ function useDemoFlag() {
   return demo;
 }
 
+function DemoBanner() {
+  return (
+    <div className="print:hidden border-b border-gold/30 bg-gold-100 text-gold-700">
+      <Container className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
+        <span>
+          <strong className="font-semibold">Demo profile:</strong> Tunde is a fictional person. Everything you see is demonstration data.
+        </span>
+        <form action="/api/demo/exit" method="post">
+          <button type="submit" className="font-semibold underline decoration-gold/60 underline-offset-4 hover:decoration-current">
+            Leave the demo
+          </button>
+        </form>
+      </Container>
+    </div>
+  );
+}
+
+/** Landing-page menu for phones: the section links and the main call to action. */
+function MarketingMenu() {
+  const [open, setOpen] = useState(false);
+  const path = usePathname();
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- close the menu after navigating
+    setOpen(false);
+  }, [path]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <div className="md:hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="marketing-menu"
+        aria-label={open ? "Close menu" : "Open menu"}
+        className="-mr-2 inline-flex size-11 items-center justify-center rounded-full text-espresso transition-colors hover:bg-sand"
+      >
+        {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+      </button>
+      {open ? (
+        <div id="marketing-menu" className="absolute inset-x-0 top-full border-b border-line bg-ivory shadow-[var(--shadow-lift)]">
+          <Container className="py-4">
+            <nav aria-label="Main">
+              <ul className="divide-y divide-line">
+                {marketingNav.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} onClick={() => setOpen(false)} className="block py-4 font-display text-2xl text-espresso">
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <ButtonLink href="/experience" className="mt-4 w-full">
+              Discover My Skills
+            </ButtonLink>
+          </Container>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function SiteHeader() {
   const path = usePathname();
   const demo = useDemoFlag();
@@ -46,57 +100,60 @@ export function SiteHeader() {
 
   return (
     <>
-      {demo ? (
-        <div className="print:hidden bg-gold-100 text-gold-700">
-          <Container className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <span>
-              <strong className="font-semibold">Demo profile:</strong> Tunde is a fictional person. Everything you see is demonstration data.
-            </span>
-            <form action="/api/demo/exit" method="post">
-              <button type="submit" className="font-semibold underline underline-offset-4">
-                Leave the demo
-              </button>
-            </form>
-          </Container>
-        </div>
-      ) : null}
-      <header className="print:hidden sticky top-0 z-40 border-b border-line/80 bg-ivory/90 backdrop-blur-md">
-        <Container className="flex h-16 items-center justify-between gap-4">
+      {demo ? <DemoBanner /> : null}
+      <header className="print:hidden sticky top-0 z-40 border-b border-line/80 bg-ivory/90 backdrop-blur-md supports-[backdrop-filter]:bg-ivory/80">
+        <Container className="relative flex h-16 items-center justify-between gap-6 lg:h-[4.5rem]">
           <Logo />
           {marketing ? (
-            <nav aria-label="Main" className="label-caps hidden items-center gap-9 text-espresso-700 md:flex">
-              {marketingNav.map((item) => (
-                <Link key={item.href} href={item.href} className="transition-colors hover:text-espresso">
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-          ) : (
-            <nav aria-label="App" className="hidden items-center gap-1 lg:flex">
-              {appNav.map((item) => {
-                const on = isActive(path, item.match);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={on ? "page" : undefined}
-                    className={cn(
-                      "rounded-full px-3 py-2 text-sm transition-colors",
-                      on ? "bg-terracotta-50 font-semibold text-terracotta-700" : "text-espresso-700 hover:bg-sand hover:text-espresso",
-                    )}
-                  >
+            <>
+              <nav aria-label="Main" className="label-caps hidden items-center gap-9 text-espresso-700 md:flex">
+                {marketingNav.map((item) => (
+                  <Link key={item.href} href={item.href} className="transition-colors hover:text-terracotta-700">
                     {item.label}
                   </Link>
-                );
-              })}
-            </nav>
+                ))}
+              </nav>
+              <div className="flex items-center gap-2">
+                <ButtonLink href="/experience" size="sm">
+                  <span className="sm:hidden">Start</span>
+                  <span className="hidden sm:inline">Discover My Skills</span>
+                </ButtonLink>
+                <MarketingMenu />
+              </div>
+            </>
+          ) : (
+            <>
+              <nav aria-label="App" className="hidden h-full items-stretch gap-6 lg:flex xl:gap-8">
+                {appNav.map((item) => {
+                  const on = isActive(path, item.match);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={on ? "page" : undefined}
+                      className={cn(
+                        "relative flex items-center text-sm transition-colors",
+                        // A short terracotta rule under the current page, flush with the header's bottom border.
+                        "after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors",
+                        on ? "font-medium text-espresso after:bg-terracotta" : "text-espresso-700 after:bg-transparent hover:text-espresso hover:after:bg-line-strong",
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+              <span className="lg:hidden" />
+            </>
           )}
-          {marketing ? <ButtonLink href="/experience" className="whitespace-nowrap"><span className="sm:hidden">Start</span><span className="hidden sm:inline">Discover My Skills</span></ButtonLink> : <span className="lg:hidden" />}
         </Container>
       </header>
       {marketing ? null : (
-        <nav aria-label="App" className="print:hidden fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 backdrop-blur lg:hidden">
-          <ul className="grid grid-cols-7">
+        <nav
+          aria-label="App"
+          className="print:hidden fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-18px_rgb(64_51_46/0.25)] backdrop-blur lg:hidden"
+        >
+          <ul className="mx-auto grid max-w-2xl grid-cols-7">
             {appNav.map((item) => {
               const on = isActive(path, item.match);
               const Icon = item.icon;
@@ -106,8 +163,12 @@ export function SiteHeader() {
                     href={item.href}
                     aria-current={on ? "page" : undefined}
                     aria-label={item.label}
-                    className={cn("flex flex-col items-center gap-0.5 py-2 text-[0.65rem]", on ? "font-semibold text-terracotta-700" : "text-muted")}
+                    className={cn(
+                      "relative flex min-h-14 flex-col items-center justify-center gap-1 text-[0.65rem] tracking-[0.02em] transition-colors",
+                      on ? "font-semibold text-terracotta-700" : "text-muted hover:text-espresso",
+                    )}
                   >
+                    {on ? <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-terracotta" aria-hidden /> : null}
                     <Icon className="size-5" strokeWidth={on ? 2 : 1.6} aria-hidden />
                     {item.short}
                   </Link>

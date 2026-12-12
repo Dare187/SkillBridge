@@ -38,12 +38,13 @@ export function Notice({
 }: {
   children: ReactNode;
   className?: string;
-  tone?: "neutral" | "sage" | "gold";
+  tone?: "neutral" | "sage" | "gold" | "terracotta";
 }) {
   const tones = {
     neutral: "border-line bg-sand/70 text-espresso-700",
     sage: "border-sage/30 bg-sage-100 text-sage-700",
     gold: "border-gold/30 bg-gold-100 text-gold-700",
+    terracotta: "border-terracotta-100 bg-terracotta-50 text-terracotta-700",
   };
   return <div className={cn("rounded-[var(--radius-control)] border p-4 text-sm leading-relaxed", tones[tone], className)}>{children}</div>;
 }
