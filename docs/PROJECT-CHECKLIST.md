@@ -12,14 +12,18 @@ Ticked items have been checked or completed. Each major section gets its own pul
 
 ## 2. Discover Skills
 
-- [ ] Redesign the Discover Skills page
-- [ ] Personal information and experiences
-- [ ] Activities: education, hobbies, volunteering, side businesses, informal work
-- [ ] Written experiences
-- [ ] CV and portfolio uploads
-- [ ] Public portfolio and social links
-- [ ] Supported social account connections
-- [ ] Clear button to start AI skill discovery
+- [x] Redesign the Discover Skills page: six short steps, shorter wording throughout, activity cards grouped by area, and a final "Discover" step with one clear button
+- [x] Personal information and experiences (About you, Education steps)
+- [x] Activities covering education, hobbies, volunteering, side businesses and informal work: grouped under those headings, with new cards for studying, casual work, side businesses and hobbies
+- [x] A box under each group so people can type anything the cards don't list; it counts as an activity and is used in the analysis
+- [x] Write about experiences: the story pages, now promoted on the final step and returning there when done
+- [x] CV and portfolio uploads
+- [x] Public portfolio and social links, with proper link types for LinkedIn, Instagram, TikTok, Facebook, YouTube, Behance and GitHub
+- [x] Supported social account connections: only GitHub and YouTube (direct, official sign-in). Platforms without direct access were removed from the connect list; people add those as links instead
+- [x] Clear button to start AI skill discovery: "Discover my skills" on the last step starts the analysis straight away
+- Simpler skills results: a short "We found N skills" summary, one piece of evidence per skill with "Show details" for the rest, and the full breakdown behind "See full breakdown"
+- "AI-inferred" is now labelled "Potential"
+- Demo mode recognises answers from the new cards (bookkeeping, marketing, teamwork)
 
 ## 3–12
 

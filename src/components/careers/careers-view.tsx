@@ -26,7 +26,7 @@ const progressMessages = [
   "Finding ways in that suit your age…",
 ];
 
-const typeLabel = { demonstrated: "Demonstrated", "self-reported": "Self-reported", inferred: "AI-inferred" } as const;
+const typeLabel = { demonstrated: "Demonstrated", "self-reported": "Self-reported", inferred: "Potential" } as const;
 const readinessTone = { "strong-start": "sage", "some-groundwork": "gold", "bigger-step": "neutral" } as const;
 
 /** Understood, practised, done on your own, and still to build: kept apart so theory is never shown as proven ability. */

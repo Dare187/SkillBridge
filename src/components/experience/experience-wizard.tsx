@@ -185,8 +185,8 @@ export function ExperienceWizard() {
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-7">
           {stepIndex === 0 ? (
-            <Button variant="secondary" onClick={async () => (await save(0)) && router.push("/experience?step=activities")} disabled={saving}>
-              Back to activities
+            <Button variant="secondary" onClick={async () => (await save(0)) && router.push(returnTo())} disabled={saving}>
+              {backLabel()}
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => save(stepIndex - 1)} disabled={saving}>
@@ -196,7 +196,7 @@ export function ExperienceWizard() {
           {step.kind === "review" ? (
             <Button
               onClick={async () => {
-                if ((await save(stepIndex)) && readiness.ready) router.push("/experience?step=interests");
+                if ((await save(stepIndex)) && readiness.ready) router.push(returnTo());
               }}
               disabled={!readiness.ready}
               loading={saving}
@@ -386,4 +386,12 @@ function ReviewStep({
       </div>
     </section>
   );
+}
+
+/** Where the story pages return to: the "Discover" step when opened from there, otherwise the activities. */
+function returnTo() {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("back") === "ready" ? "/experience?step=ready" : "/experience?step=activities";
+}
+function backLabel() {
+  return returnTo().endsWith("ready") ? "Back to discovery" : "Back to activities";
 }

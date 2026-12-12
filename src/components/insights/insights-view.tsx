@@ -25,7 +25,7 @@ const progressMessages = [
 ];
 
 const styleLabel = (key: StyleKey) => (key === "setting" ? "Where you like to work" : dimensions[key].label);
-const typeLabel = { demonstrated: "Demonstrated", "self-reported": "Self-reported", inferred: "AI-inferred" } as const;
+const typeLabel = { demonstrated: "Demonstrated", "self-reported": "Self-reported", inferred: "Potential" } as const;
 
 export function InsightsView() {
   const [data, setData] = useState<InsightsResponse | null>(null);

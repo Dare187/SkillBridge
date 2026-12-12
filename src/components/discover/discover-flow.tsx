@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, PenLine } from "lucide-react";
-import { activities as catalog, followUpShown, getActivity } from "@/lib/activities/catalog";
+import { activities as catalog, activityGroups, followUpShown, getActivity } from "@/lib/activities/catalog";
 import type { About } from "@/lib/about/schema";
-import { NOTE_MAX, type ActivityAnswers } from "@/lib/activities/schema";
+import { NOTE_MAX, ownEntries, type ActivityAnswers } from "@/lib/activities/schema";
 import type { Experience } from "@/lib/experience/schema";
 import type { ProfileView } from "@/lib/server/profile-view";
 import { api, ApiError } from "@/lib/api-client";
@@ -17,10 +17,11 @@ import { ErrorState, LoadingState } from "@/components/ui/status";
 import { activityIcons } from "./activity-icons";
 import { OptionChips } from "./option-chips";
 import { ConnectStep } from "./connect-step";
+import { ReadyStep } from "./ready-step";
 import { BasicsStep, type Basics } from "./basics-step";
 import { BackgroundStep, type Background } from "./background-step";
 
-const stepIds = ["basics", "background", "activities", "details", "connect"] as const;
+const stepIds = ["basics", "background", "activities", "details", "connect", "ready"] as const;
 type StepId = (typeof stepIds)[number];
 const stepLabels: Record<StepId, string> = {
   basics: "About you",
@@ -28,6 +29,7 @@ const stepLabels: Record<StepId, string> = {
   activities: "Activities",
   details: "Details",
   connect: "Connect",
+  ready: "Discover",
 };
 
 /** Selected activities in catalog order, so the follow-up order is stable. */
@@ -131,17 +133,6 @@ export function DiscoverFlow() {
     }
   }
 
-  async function finish() {
-    setSaving(true);
-    try {
-      const p = await api<ProfileView>("/api/profile");
-      router.push(p.preferences ? "/skills" : "/preferences");
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
-      setSaving(false);
-    }
-  }
-
   let back: (() => void) | null = null;
   let next: { label: string; onClick: () => void; disabled?: boolean; hint?: string } | null = null;
 
@@ -157,11 +148,14 @@ export function DiscoverFlow() {
     next = { label: "Continue", onClick: () => go("activities") };
   } else if (step === "activities") {
     back = () => go("background");
+    const typed = ownEntries(answers);
+    const total = selected.length + typed;
     next = {
       label: "Continue",
-      onClick: () => go("details", 0),
-      disabled: selected.length === 0,
-      hint: selected.length === 0 ? "Select at least one activity to continue." : `${selected.length} selected`,
+      // Cards have follow-up questions; typed entries don't, so with no cards ticked the details step is skipped.
+      onClick: () => (selected.length ? go("details", 0) : go("connect")),
+      disabled: total === 0,
+      hint: total === 0 ? "Pick or type at least one thing to continue." : `${total} added`,
     };
   } else if (step === "details") {
     const needsNote = current?.id === "other" && !answers.notes.other?.trim();
@@ -170,8 +164,10 @@ export function DiscoverFlow() {
       label: detailIndex < selected.length - 1 ? "Next activity" : "Continue",
       onClick: () => (needsNote ? setError("Tell us briefly what you've done, or go back and untick this card.") : detailIndex < selected.length - 1 ? go("details", detailIndex + 1) : go("connect")),
     };
+  } else if (step === "connect") {
+    back = () => (selected.length ? go("details", Math.max(selected.length - 1, 0)) : go("activities"));
   } else {
-    back = () => go("details", Math.max(selected.length - 1, 0));
+    back = () => go("connect");
   }
 
   return (
@@ -187,14 +183,16 @@ export function DiscoverFlow() {
           <ActivitiesStep answers={answers} onChange={update} storyCount={countStories(profile.experience)} />
         ) : step === "details" && current ? (
           <DetailsStep key={current.id} activityId={current.id} answers={answers} onChange={update} />
-        ) : (
+        ) : step === "connect" ? (
           <ConnectStep
             about={profile.about}
             onAboutChange={(about) => setProfile({ ...profile, about })}
-            onSkip={finish}
-            onContinue={finish}
+            onSkip={() => go("ready")}
+            onContinue={() => go("ready")}
             busy={saving}
           />
+        ) : (
+          <ReadyStep />
         )}
       </div>
 
@@ -204,7 +202,7 @@ export function DiscoverFlow() {
         </p>
       ) : null}
 
-      {step !== "connect" ? (
+      {step !== "connect" && step !== "ready" ? (
         <div className="sticky bottom-14 z-10 -mx-5 mt-10 border-t border-line bg-ivory/95 px-5 py-4 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-7 sm:backdrop-blur-none">
           <div className="flex items-center justify-between gap-3">
             {back ? (
@@ -244,17 +242,20 @@ function FlowProgress({ step, detail }: { step: StepId; detail: { index: number;
   const index = stepIds.indexOf(step);
   return (
     <nav aria-label="Discovery steps">
-      <ol className="grid grid-cols-5 gap-2">
+      <ol className="grid grid-cols-6 gap-1.5 sm:gap-2">
         {stepIds.map((id, i) => (
           <li key={id} aria-current={i === index ? "step" : undefined}>
             <span className={cn("block h-1 rounded-full", i < index ? "bg-sage" : i === index ? "bg-terracotta" : "bg-beige")} />
-            <span className={cn("label-caps mt-2 block text-[0.65rem]", i === index ? "text-terracotta-700" : i < index ? "text-sage-700" : "text-muted")}>
+            <span className={cn("label-caps mt-2 hidden text-[0.65rem] sm:block", i === index ? "text-terracotta-700" : i < index ? "text-sage-700" : "text-muted")}>
               {stepLabels[id]}
               <span className="sr-only">{i < index ? " (done)" : i === index ? " (current)" : ""}</span>
             </span>
           </li>
         ))}
       </ol>
+      <p className="label-caps mt-3 text-[0.7rem] text-terracotta-700 sm:hidden">
+        Step {index + 1} of {stepIds.length} · {stepLabels[step]}
+      </p>
       {detail ? (
         <p className="mt-3 text-sm text-muted">
           Activity {detail.index + 1} of {detail.total}
@@ -285,46 +286,73 @@ function ActivitiesStep({
         What have you done?
       </h2>
       <p className="mt-4 max-w-2xl leading-relaxed text-muted">
-        Your skills come from more than certificates. Tell us what you&rsquo;ve tried, created or experienced. Select
-        everything that applies.
+        Pick everything you&rsquo;ve done. Studying, side hustles, hobbies and helping out all count.
       </p>
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {catalog.map((act) => {
-          const on = answers.selected.includes(act.id);
-          const Icon = activityIcons[act.id];
+      <div className="mt-8 space-y-8">
+        {activityGroups.map((group) => {
+          // The old "Other activities" card is kept only for people who already ticked it; typing below replaces it.
+          const items = catalog.filter((act) => act.group === group.id && (act.id !== "other" || answers.selected.includes("other")));
+          const own = answers.own?.[group.id] ?? "";
+          const picked = items.filter((act) => answers.selected.includes(act.id)).length;
           return (
-            <button
-              key={act.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggle(act.id)}
-              className={cn(
-                "group relative flex min-h-16 items-center gap-4 rounded-[var(--radius-card)] border p-4 text-left transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-terracotta-100 sm:min-h-24 sm:flex-col sm:items-start sm:gap-3 sm:p-5",
-                on
-                  ? "border-terracotta bg-terracotta-50 shadow-[var(--shadow-soft)]"
-                  : "border-line bg-paper hover:border-line-strong hover:shadow-[var(--shadow-soft)]",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex size-10 shrink-0 items-center justify-center rounded-full transition-colors",
-                  on ? "bg-terracotta text-paper" : "bg-sand text-terracotta-700 group-hover:bg-beige",
-                )}
-              >
-                <Icon className="size-5" strokeWidth={1.6} aria-hidden />
-              </span>
-              <span className={cn("flex-1 pr-6 font-medium leading-snug", on ? "text-terracotta-700" : "text-espresso")}>{act.label}</span>
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute right-4 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border sm:top-4 sm:translate-y-0",
-                  on ? "border-terracotta bg-terracotta text-paper" : "border-line-strong bg-paper",
-                )}
-              >
-                {on ? <Check className="size-3" strokeWidth={3} /> : null}
-              </span>
-            </button>
+            <section key={group.id} aria-labelledby={`group-${group.id}`}>
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 id={`group-${group.id}`} className="text-2xl">{group.label}</h3>
+                {picked || own.trim() ? <span className="label-caps text-terracotta-700">{picked + (own.trim() ? 1 : 0)} added</span> : null}
+              </div>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {items.map((act) => {
+                  const on = answers.selected.includes(act.id);
+                  const Icon = activityIcons[act.id];
+                  return (
+                <button
+                  key={act.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(act.id)}
+                  className={cn(
+                    "group relative flex min-h-14 items-center gap-3 rounded-[var(--radius-card)] border px-4 py-3 text-left transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-terracotta-100",
+                    on
+                      ? "border-terracotta bg-terracotta-50 shadow-[var(--shadow-soft)]"
+                      : "border-line bg-paper hover:border-line-strong hover:shadow-[var(--shadow-soft)]",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-full transition-colors",
+                      on ? "bg-terracotta text-paper" : "bg-sand text-terracotta-700 group-hover:bg-beige",
+                    )}
+                  >
+                    <Icon className="size-5" strokeWidth={1.6} aria-hidden />
+                  </span>
+                  <span className={cn("flex-1 pr-6 font-medium leading-snug", on ? "text-terracotta-700" : "text-espresso")}>{act.label}</span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute right-4 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full border",
+                      on ? "border-terracotta bg-terracotta text-paper" : "border-line-strong bg-paper",
+                    )}
+                  >
+                    {on ? <Check className="size-3" strokeWidth={3} /> : null}
+                  </span>
+                </button>
+                  );
+                })}
+              </div>
+              <label htmlFor={`own-${group.id}`} className="sr-only">
+                {group.label}: something not listed
+              </label>
+              <Textarea
+                id={`own-${group.id}`}
+                rows={1}
+                maxLength={NOTE_MAX}
+                value={own}
+                placeholder={items.length ? "Something not listed? Type it here" : "Type anything else you've done"}
+                className={cn("mt-2.5 min-h-12 resize-y py-3", own.trim() && "border-terracotta bg-terracotta-50/50")}
+                onChange={(e) => onChange({ ...answers, own: { ...answers.own, [group.id]: e.target.value } })}
+              />
+            </section>
           );
         })}
       </div>
@@ -368,9 +396,7 @@ function DetailsStep({
         </div>
       </div>
       <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
-        {activity.followUps.length
-          ? "Tap the options that fit. Everything here is optional, but more detail means better matches."
-          : "A sentence or two is enough."}
+        {activity.followUps.length ? "Tap what fits. All optional." : "A sentence or two is enough."}
       </p>
 
       <div className="mt-8 space-y-8">

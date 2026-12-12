@@ -151,3 +151,17 @@ describe("YouTube service", () => {
     expect(err.code).toBe("rate_limited");
   });
 });
+
+describe("connectable platforms", () => {
+  it("offers only platforms SkillBridge can connect to directly", async () => {
+    const { platformIds } = await import("./types");
+    expect([...platformIds]).toEqual(["github", "youtube"]);
+  });
+
+  it("lets people add the other platforms as public links instead", async () => {
+    const { validatePublicLink } = await import("@/lib/connect/links");
+    expect(validatePublicLink("instagram", "instagram.com/my-shop")).toEqual({ url: "https://instagram.com/my-shop" });
+    expect(validatePublicLink("tiktok", "https://www.tiktok.com/@me")).toHaveProperty("url");
+    expect(validatePublicLink("facebook", "https://example.com/page")).toHaveProperty("error");
+  });
+});

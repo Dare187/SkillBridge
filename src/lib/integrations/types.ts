@@ -1,16 +1,14 @@
 /** Shared shapes for account integrations. Safe to import from client code (no secrets). */
 
-export const platformIds = ["github", "youtube", "linkedin", "instagram", "tiktok", "facebook", "behance"] as const;
+/** Only platforms SkillBridge can connect to directly, through official OAuth. */
+export const platformIds = ["github", "youtube"] as const;
 export type PlatformId = (typeof platformIds)[number];
 
 /**
  * available: official OAuth is built and configured here.
  * not_configured: built, but this server has no app credentials yet.
- * approval_required: the platform must review/approve SkillBridge before real users can connect.
- * limited: an official login exists but gives nothing useful for skills.
- * unavailable: no official API is open to new apps.
  */
-export type PlatformStatus = "available" | "not_configured" | "approval_required" | "limited" | "unavailable";
+export type PlatformStatus = "available" | "not_configured";
 
 export type PlatformInfo = {
   id: PlatformId;
@@ -19,7 +17,7 @@ export type PlatformInfo = {
   /** Plain-language summary shown before the person approves. */
   reads: string[];
   neverReads: string[];
-  /** Why it isn't connectable, for non-available platforms. */
+  /** Extra detail shown with the platform, e.g. how long imported data is kept. */
   note?: string;
   /** What to do instead. */
   fallback: string;
