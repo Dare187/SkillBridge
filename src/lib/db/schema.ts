@@ -50,3 +50,39 @@ export const uploads = sqliteTable("uploads", {
 });
 
 export type UploadRow = typeof uploads.$inferSelect;
+
+export const connections = sqliteTable("connections", {
+  id: text("id").primaryKey(),
+  profileId: text("profile_id")
+    .notNull()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  externalId: text("external_id"),
+  displayName: text("display_name"),
+  profileUrl: text("profile_url"),
+  scopes: text("scopes"),
+  /** AES-256-GCM ciphertext; never returned to the browser. */
+  accessTokenEnc: text("access_token_enc"),
+  refreshTokenEnc: text("refresh_token_enc"),
+  expiresAt: text("expires_at"),
+  /** connected | needs_reconnect | error */
+  status: text("status").notNull(),
+  /** Normalised, minimal data used for skill discovery. */
+  imported: text("imported", { mode: "json" }),
+  importedAt: text("imported_at"),
+  lastError: text("last_error"),
+  connectedAt: text("connected_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export type ConnectionRow = typeof connections.$inferSelect;
+
+export const oauthStates = sqliteTable("oauth_states", {
+  stateHash: text("state_hash").primaryKey(),
+  profileId: text("profile_id")
+    .notNull()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  codeVerifierEnc: text("code_verifier_enc").notNull(),
+  createdAt: text("created_at").notNull(),
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CircleCheck, FileText, Image as ImageIcon, Link2, ListChecks, MousePointerClick, PenLine, Pencil, Trash2 } from "lucide-react";
+import { ShieldCheck, CircleCheck, FileText, Image as ImageIcon, Link2, ListChecks, MousePointerClick, PenLine, Pencil, Trash2 } from "lucide-react";
 import type { Confidence, IdentifiedSkill, SkillDecision, SkillType } from "@/lib/skills/schema";
 import type { SourceKind } from "@/lib/skills/sources";
 import { Badge } from "@/components/ui/badge";
@@ -32,12 +32,13 @@ export function ConfidenceMeter({ level }: { level: Confidence }) {
 
 export type ReviewAction =
   | { action: "confirm" | "remove" | "reset"; skillId: string }
-  | { action: "edit"; skillId: string; name: string; explanation: string };
+  | { action: "edit"; skillId: string; name: string; explanation: string }
+  | { action: "add"; name: string; category: string; explanation: string };
 
 const typeInfo: Record<SkillType, { label: string; tone: "sage" | "gold" | "neutral" }> = {
   demonstrated: { label: "Demonstrated", tone: "sage" },
   "self-reported": { label: "Self-reported", tone: "gold" },
-  potential: { label: "Potential", tone: "neutral" },
+  inferred: { label: "AI-inferred", tone: "neutral" },
 };
 
 const sourceIcon: Record<SourceKind, typeof FileText> = {
@@ -48,16 +49,38 @@ const sourceIcon: Record<SourceKind, typeof FileText> = {
   document: FileText,
   image: ImageIcon,
   link: Link2,
+  account: ShieldCheck,
 };
+
+const evidenceTypeLabel: Record<SourceKind, string> = {
+  account: "account-supported",
+  document: "document-supported",
+  image: "portfolio-supported",
+  entry: "described in your story",
+  link: "profile-supported",
+  activity: "self-reported",
+  answer: "self-reported",
+  note: "self-reported",
+};
+
+/** e.g. "Self-reported and profile-supported", from the kinds of evidence behind a skill. */
+export function evidenceType(kinds: SourceKind[]): string {
+  const labels = [...new Set(kinds.map((k) => evidenceTypeLabel[k]))];
+  if (!labels.length) return "Added by you";
+  const text = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+  return text[0].toUpperCase() + text.slice(1);
+}
 
 export function SkillReviewCard({
   skill,
   decision,
   onAction,
+  addedByYou = false,
 }: {
   skill: IdentifiedSkill;
   decision: SkillDecision | undefined;
   onAction: (a: ReviewAction) => Promise<boolean>;
+  addedByYou?: boolean;
 }) {
   const name = decision?.name ?? skill.name;
   const explanation = decision?.explanation ?? skill.explanation;
@@ -83,8 +106,8 @@ export function SkillReviewCard({
           <h3 className="mt-2 text-xl">{name}</h3>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <Badge tone={type.tone}>{type.label}</Badge>
-          <ConfidenceMeter level={skill.confidence} />
+          <Badge tone={addedByYou ? "terracotta" : type.tone}>{addedByYou ? "Added by you" : type.label}</Badge>
+          {addedByYou ? null : <ConfidenceMeter level={skill.confidence} />}
         </div>
       </div>
 
@@ -121,8 +144,24 @@ export function SkillReviewCard({
         <p className="mt-3 leading-relaxed text-espresso-700">{explanation}</p>
       )}
 
+      {skill.nextStep && !editing ? (
+        <p className="mt-3 rounded-[var(--radius-control)] bg-sage-100/60 px-3 py-2 text-sm text-sage-700">
+          <span className="font-semibold">Next step: </span>
+          {skill.nextStep}
+        </p>
+      ) : null}
+
       <div className="mt-5 space-y-3 border-t border-line pt-5">
-        <p className="label-caps text-terracotta-700">Why we think this</p>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="label-caps text-terracotta-700">{addedByYou ? "Evidence" : "Why we think this"}</p>
+          <p className="text-xs text-muted">
+            <span className="sr-only">Evidence type: </span>
+            {skill.type === "inferred" && !addedByYou
+              ? `Inferred from ${evidenceType(skill.evidence.map((e) => e.kind)).toLowerCase()} evidence`
+              : evidenceType(skill.evidence.map((e) => e.kind))}
+          </p>
+        </div>
+        {addedByYou ? <p className="text-sm text-muted">You added this skill yourself. Upload or describe work that shows it to strengthen it.</p> : null}
         {skill.evidence.map((ev, i) => {
           const Icon = sourceIcon[ev.kind];
           return (
@@ -146,7 +185,7 @@ export function SkillReviewCard({
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-6">
         <p className={cn("flex items-center gap-1.5 text-sm font-medium", confirmed ? "text-sage-700" : "text-muted")} aria-live="polite">
           {confirmed ? <CircleCheck className="size-4" aria-hidden /> : null}
-          {confirmed ? (decision?.name || decision?.explanation ? "Confirmed, edited by you" : "Confirmed") : "Not yet confirmed"}
+          {addedByYou ? "In your profile" : confirmed ? (decision?.name || decision?.explanation ? "Confirmed, edited by you" : "Confirmed") : "Not yet confirmed"}
         </p>
         {editing ? null : (
           <div className="flex gap-1">

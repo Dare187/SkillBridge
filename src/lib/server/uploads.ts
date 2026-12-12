@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb, schema, uploadsDir } from "@/lib/db";
+import { zipLooksSafe } from "@/lib/connect/zip-guard";
 import { mimeFor, sniffFileType, uploadRules, type FileType, type UploadKind } from "@/lib/connect/files";
 
 const MAX_TEXT = 20_000;
@@ -46,6 +47,7 @@ export function listUploads(profileId: string): UploadView[] {
 
 async function extractText(type: FileType, bytes: Uint8Array): Promise<string | null> {
   if (type === "docx") {
+    if (!zipLooksSafe(bytes)) throw new UploadError("That file isn't a valid Word document.");
     const mammoth = await import("mammoth");
     try {
       const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });

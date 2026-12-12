@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
-import type { SkillReview, StoredSkillAnalysis } from "@/lib/skills/schema";
+import { manualSkills, type SkillReview, type StoredSkillAnalysis } from "@/lib/skills/schema";
+import { AddSkillCard } from "./add-skill-card";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -141,7 +142,8 @@ export function SkillsView() {
   const decisions = data.review;
   const active = analysis.skills.filter((s) => decisions[s.id]?.status !== "removed");
   const removed = analysis.skills.filter((s) => decisions[s.id]?.status === "removed");
-  const confirmed = active.filter((s) => decisions[s.id]?.status === "confirmed").length;
+  const added = manualSkills(decisions);
+  const confirmed = active.filter((s) => decisions[s.id]?.status === "confirmed").length + added.length;
   const toReview = active.length - confirmed;
 
   async function confirmAll() {
@@ -204,6 +206,14 @@ export function SkillsView() {
             <SkillReviewCard skill={skill} decision={decisions[skill.id]} onAction={review} />
           </li>
         ))}
+        {added.map((skill) => (
+          <li key={skill.id}>
+            <SkillReviewCard skill={skill} decision={decisions[skill.id]} onAction={review} addedByYou />
+          </li>
+        ))}
+        <li>
+          <AddSkillCard onAdd={review} />
+        </li>
       </ul>
 
       {removed.length ? (
@@ -266,10 +276,11 @@ export function SkillsView() {
       </Notice>
       <p className="mt-6 text-xs leading-relaxed text-muted">
         <Badge tone="neutral" className="mr-2">Key</Badge>
-        <strong className="font-semibold">Demonstrated</strong>: shown in work you described or uploaded.{" "}
+        <strong className="font-semibold">Demonstrated</strong>: shown in work you described, uploaded or connected.{" "}
         <strong className="font-semibold">Self-reported</strong>: based on what you ticked or told us.{" "}
-        <strong className="font-semibold">Potential</strong>: within reach, based on what you&rsquo;ve done. Confidence
-        reflects the evidence you gave, not your ability.
+        <strong className="font-semibold">AI-inferred</strong>: not shown yet, but the AI thinks it&rsquo;s within reach.
+        No skill here is &ldquo;verified&rdquo;: the AI reads your evidence, it doesn&rsquo;t certify you. Confidence
+        reflects the evidence you gave, not your ability, and likes or follower counts are never used.
       </p>
     </div>
   );

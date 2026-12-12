@@ -52,6 +52,35 @@ const MIGRATIONS: string[][] = [
     `ALTER TABLE profiles ADD COLUMN skill_review TEXT`,
     `ALTER TABLE profiles ADD COLUMN about TEXT`,
   ],
+  // Authorised account connections (OAuth). Tokens are stored encrypted; imported data is normalised and minimal.
+  [
+    `CREATE TABLE IF NOT EXISTS connections (
+       id TEXT PRIMARY KEY,
+       profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+       platform TEXT NOT NULL,
+       external_id TEXT,
+       display_name TEXT,
+       profile_url TEXT,
+       scopes TEXT,
+       access_token_enc TEXT,
+       refresh_token_enc TEXT,
+       expires_at TEXT,
+       status TEXT NOT NULL,
+       imported TEXT,
+       imported_at TEXT,
+       last_error TEXT,
+       connected_at TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     )`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS connections_profile_platform ON connections (profile_id, platform)`,
+    `CREATE TABLE IF NOT EXISTS oauth_states (
+       state_hash TEXT PRIMARY KEY,
+       profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+       platform TEXT NOT NULL,
+       code_verifier_enc TEXT NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
+  ],
 ];
 
 function migrate(sqlite: Database.Database) {
