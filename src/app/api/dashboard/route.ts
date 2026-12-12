@@ -7,7 +7,9 @@ import { latestCareers } from "@/lib/server/careers-service";
 import { opportunitiesFor } from "@/lib/server/opportunities-service";
 import { profileAbout } from "@/lib/server/profile-view";
 import { latestProjects, proofFor } from "@/lib/server/proof-service";
-import { roadmapsByPath, roadmapSummaries } from "@/lib/server/roadmap-service";
+import { roadmapProgress, roadmapsByPath, roadmapSummaries } from "@/lib/server/roadmap-service";
+import { briefly, completionSteps, encouragement, roadmapFocus } from "@/lib/dashboard/summary";
+import { typeInfo } from "@/lib/opportunities/catalogue";
 import { findProfile } from "@/lib/server/session";
 import { latestSkillAnalysis, skillReview } from "@/lib/server/skills-service";
 import { profileSkills } from "@/lib/skills/schema";
@@ -36,6 +38,7 @@ export async function GET() {
     activities: activities.success ? activityCount(activities.data) : 0,
     skillsDiscovered: skills.length,
     skillsConfirmed: skills.filter((s) => s.confirmed).length,
+    skillsAwaiting: skills.filter((s) => !s.confirmed).length,
     // "Needs more evidence" = Low confidence (score under 40), the same band shown on each skill.
     skillsNeedingEvidence: skills.filter((s) => (s.confidenceScore ?? 0) < 40).length,
     projectsActive: proofEntries.filter((p) => p.status === "in-progress").length,
@@ -56,6 +59,19 @@ export async function GET() {
     projectsStarted: counts.projectsActive + counts.projectsDone,
   });
 
+  const journey = {
+    hasBasics: !!about.ageBand,
+    activities: counts.activities,
+    preferences: !!prefs,
+    skills: skills.length,
+    confirmed: counts.skillsConfirmed,
+    careers: !!careers,
+    roadmap: roadmaps.length > 0,
+    projectsStarted: counts.projectsActive + counts.projectsDone,
+  };
+  const current = roadmaps[0] ?? null;
+  const focus = current ? roadmapFocus(current.roadmap, roadmapProgress(row, current)?.done ?? []) : null;
+
   return NextResponse.json({
     started: true,
     mode: aiMode(),
@@ -63,10 +79,28 @@ export async function GET() {
     counts,
     skills: skills.slice(0, 8).map((s) => ({ id: s.id, name: s.name, confirmed: s.confirmed, confidenceScore: s.confidenceScore, type: s.type })),
     preferences: prefs ? leadingPreferences(prefs).slice(0, 3).map((d) => d.summary) : null,
-    careers: careers ? careers.careers.paths.map((p) => ({ id: p.id, title: p.title, suitability: p.suitability?.total ?? null })) : null,
+    careers: careers
+      ? careers.careers.paths.map((p) => ({ id: p.id, title: p.title, suitability: p.suitability?.total ?? null, why: briefly(p.whyFit) }))
+      : null,
     careersMode: careers?.mode ?? null,
     roadmap,
+    roadmapFocus: focus,
     next,
+    completion: completionSteps(journey),
+    encouragement: encouragement({ ...journey, roadmapDone: !!roadmap[0] && roadmap[0].done >= roadmap[0].total }),
+    projects: (projects?.projects.projects ?? []).map((p) => ({ id: p.id, title: p.title, level: p.level, hours: p.hours, status: proof[p.id]?.status ?? "not-started" })),
+    // Every catalogue listing is a sample until a real feed is connected; a listing without an application link is labelled as one.
+    opportunities: opportunities.items.slice(0, 3).map((o) => ({
+      id: o.id,
+      type: o.type,
+      typeLabel: typeInfo[o.type].label,
+      title: o.title,
+      org: o.org,
+      location: o.location,
+      format: o.format,
+      reason: o.reasons[0]?.text ?? null,
+      sample: !o.applyUrl,
+    })),
   });
 }
 
