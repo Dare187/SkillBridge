@@ -13,6 +13,7 @@ import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
 
 type CareersResponse = {
   result: StoredCareers | null;
+  evidence?: Record<string, { label: string; quote: string; kind: string }>;
   stale: boolean;
   readiness: { ready: boolean; missing: Array<"skills" | "preferences"> };
   mode: "live" | "demo";
@@ -242,6 +243,13 @@ export function CareersView() {
                               <span className="text-xs font-normal text-muted">{applicationInfo[applicationOf(s)].short}</span>
                             </p>
                             <p className="mt-1 text-sm text-muted">{m.how}</p>
+                            {data.evidence?.[m.skillId] ? (
+                              <p className="mt-2 border-l-2 border-sage/60 pl-3 text-xs text-espresso-700" data-evidence>
+                                <span className="font-semibold">Evidence: </span>
+                                {data.evidence[m.skillId].kind === "image" ? data.evidence[m.skillId].quote : <>&ldquo;{data.evidence[m.skillId].quote}&rdquo;</>}
+                                <span className="text-muted"> · {data.evidence[m.skillId].label}</span>
+                              </p>
+                            ) : null}
                           </li>
                         );
                       })}
@@ -291,7 +299,27 @@ export function CareersView() {
                     </ul>
                   </div>
                 </div>
-                <CareerDetails path={p} />
+                <div className="mt-6 rounded-[var(--radius-control)] bg-sage-100/60 p-4 text-sm" data-next-steps>
+                  <p className="font-semibold text-espresso">Recommended next steps</p>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5 text-espresso-700">
+                    {(p.gaps.find((g) => g.importance === "essential") ?? p.gaps[0]) ? (
+                      <li>
+                        Learn {(p.gaps.find((g) => g.importance === "essential") ?? p.gaps[0])!.name.toLowerCase()}:{" "}
+                        {(p.gaps.find((g) => g.importance === "essential") ?? p.gaps[0])!.howToBuild}
+                      </li>
+                    ) : null}
+                    <li>
+                      <a href="/roadmap" className="font-semibold text-terracotta-700 underline-offset-4 hover:underline">Make your 90-day roadmap</a> for this path.
+                    </li>
+                    <li>
+                      <a href="/proof-of-work" className="font-semibold text-terracotta-700 underline-offset-4 hover:underline">Start a practical project</a> to show your skills.
+                    </li>
+                  </ol>
+                </div>
+                <details className="mt-6 group">
+                  <summary className="cursor-pointer text-sm font-semibold text-terracotta-700">Explore this career in detail</summary>
+                  <CareerDetails path={p} />
+                </details>
               </Card>
             </li>
           );

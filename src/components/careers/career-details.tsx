@@ -41,7 +41,16 @@ export function SuitabilityScore({ path, className }: { path: CareerPath; classN
           );
         })}
       </ul>
-      <p className="mt-3 text-xs leading-relaxed text-muted">An indicative recommendation score, not a chance of success or a promise of a job.</p>
+      <details className="mt-3 text-xs leading-relaxed text-muted">
+        <summary className="cursor-pointer font-semibold text-terracotta-700">How this estimate is worked out</summary>
+        <p className="mt-2">
+          Each part is scored 1 to 5, weighted as shown, added up and rounded to the nearest 5. Transferable skills,
+          experience and interests are calculated by rules from your own evidence. Work-style fit, education and
+          demand are estimated by the AI (or by simple rules in demo mode), and use a middle score when there isn&rsquo;t
+          enough information.
+        </p>
+      </details>
+      <p className="mt-2 text-xs leading-relaxed text-muted">An indicative estimate, not a scientific measurement, a chance of success or a promise of a job.</p>
     </div>
   );
 }

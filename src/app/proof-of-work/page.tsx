@@ -10,7 +10,7 @@ export default function ProofOfWorkPage() {
   return (
     <Container className="py-12 sm:py-16">
       <JourneyProgress current="proof-of-work" />
-      <PageIntro eyebrow="Proof of work" title="Show what you can do.">
+      <PageIntro eyebrow="Proof of work" title="Build Proof of Your Skills">
         Practical projects with clear steps, built around the skills you have and the ones you&rsquo;re building. Add
         your own proof as you go, so you have real work to show employers.
       </PageIntro>

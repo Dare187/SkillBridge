@@ -319,6 +319,30 @@ export function RoadmapView() {
 
       {tickError ? <div className="mt-6"><ErrorState title="Not saved" message={tickError} /></div> : null}
 
+      {(() => {
+        const next = roadmap.phases.flatMap((p) => p.weeks.flatMap((w) => w.tasks.map((t) => ({ ...t, week: w.week })))).find((t) => !done.has(t.id));
+        if (!next) return <Notice tone="gold" className="mt-6">Every task is ticked. Well done: add your work to Proof of Work and look at opportunities.</Notice>;
+        return (
+          <div data-testid="next-action" className="mt-6 flex flex-col gap-4 rounded-[var(--radius-card)] border border-terracotta/40 bg-terracotta-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="label-caps text-terracotta-700">Next recommended action · Week {next.week}</p>
+              <p className="mt-1 font-semibold text-espresso">{next.title}</p>
+              <p className="mt-1 text-sm text-espresso-700">{next.detail}</p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {next.kind === "build" || next.kind === "share" ? (
+                <ButtonLink href="/proof-of-work" variant="secondary">
+                  Project instructions
+                </ButtonLink>
+              ) : null}
+              <Button onClick={() => toggle(next.id, true)} disabled={saving === next.id}>
+                Mark done
+              </Button>
+            </div>
+          </div>
+        );
+      })()}
+
       <details className="mt-8 group">
         <summary className="cursor-pointer text-sm font-semibold text-terracotta-700">See the plan as a table</summary>
         <div className="mt-4">

@@ -11,23 +11,16 @@ import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
 
 import { SkillReviewCard, type ReviewAction } from "./skill-review-card";
 import { SkillsOverview } from "./skills-overview";
+import { AnalysisSources } from "./analysis-sources";
 
 type SkillsResponse = { result: StoredSkillAnalysis | null; review: SkillReview; stale: boolean; ready?: boolean; mode: "live" | "demo" };
 
-const progressMessages = [
-  "Reading what you've shared…",
-  "Looking at your activities and answers…",
-  "Reading your CV and portfolio…",
-  "Matching each skill to its evidence…",
-  "Checking every quote against your own words…",
-];
 
 export function SkillsView() {
   const [data, setData] = useState<SkillsResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [showRemoved, setShowRemoved] = useState(false);
 
@@ -45,11 +38,6 @@ export function SkillsView() {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setTick((t) => t + 1), 4000);
-    return () => clearInterval(id);
-  }, [running]);
 
   async function review(action: ReviewAction) {
     setReviewError(null);
@@ -66,7 +54,6 @@ export function SkillsView() {
   async function run(force: boolean) {
     setRunning(true);
     setRunError(null);
-    setTick(0);
     try {
       setData(await api<SkillsResponse>("/api/analysis/skills", { method: "POST", body: { force } }));
     } catch (e) {
@@ -100,15 +87,15 @@ export function SkillsView() {
 
   if (running) {
     return (
-      <div className="max-w-xl">
+      <div className="max-w-3xl">
         {demoBanner}
-        <Card className="p-8 text-center">
-          <div className="mx-auto size-10 animate-spin rounded-full border-2 border-beige border-t-terracotta" aria-hidden />
-          <p role="status" aria-live="polite" className="mt-6 font-display text-3xl">
-            {progressMessages[tick % progressMessages.length]}
-          </p>
-          <p className="mt-3 text-sm text-muted">This can take up to a minute.</p>
-        </Card>
+        <p role="status" aria-live="polite" className="font-display text-4xl">
+          Finding the skills in what you&rsquo;ve done…
+        </p>
+        <p className="mt-2 text-sm text-muted">This can take up to a minute. Here&rsquo;s exactly what&rsquo;s being read.</p>
+        <div className="mt-6">
+          <AnalysisSources running />
+        </div>
       </div>
     );
   }
@@ -121,7 +108,8 @@ export function SkillsView() {
 
   if (!data.result) {
     return (
-      <div className="max-w-xl">
+      <div className="grid max-w-5xl gap-8 lg:grid-cols-[minmax(0,420px)_1fr]">
+        <div>
         {demoBanner}
         {errorPanel}
         <div className="arch flex flex-col items-center bg-beige px-8 pb-10 pt-24 text-center">
@@ -135,6 +123,8 @@ export function SkillsView() {
             Find my skills
           </Button>
         </div>
+        </div>
+        <AnalysisSources running={false} />
       </div>
     );
   }

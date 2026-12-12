@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, PenLine } from "lucide-react";
 import { activities as catalog, followUpShown, getActivity } from "@/lib/activities/catalog";
-import type { About, AgeBand } from "@/lib/about/schema";
+import type { About } from "@/lib/about/schema";
 import { NOTE_MAX, type ActivityAnswers } from "@/lib/activities/schema";
 import type { Experience } from "@/lib/experience/schema";
 import type { ProfileView } from "@/lib/server/profile-view";
@@ -14,18 +14,19 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/field";
 import { ErrorState, LoadingState } from "@/components/ui/status";
-import { InterestsPicker } from "@/components/experience/interests-picker";
 import { activityIcons } from "./activity-icons";
 import { OptionChips } from "./option-chips";
 import { ConnectStep } from "./connect-step";
-import { AgePicker } from "./age-picker";
+import { BasicsStep, type Basics } from "./basics-step";
+import { BackgroundStep, type Background } from "./background-step";
 
-const stepIds = ["activities", "details", "interests", "connect"] as const;
+const stepIds = ["basics", "background", "activities", "details", "connect"] as const;
 type StepId = (typeof stepIds)[number];
 const stepLabels: Record<StepId, string> = {
+  basics: "About you",
+  background: "Education",
   activities: "Activities",
   details: "Details",
-  interests: "About you",
   connect: "Connect",
 };
 
@@ -36,12 +37,15 @@ export function DiscoverFlow() {
   const router = useRouter();
   const params = useSearchParams();
   const rawStep = params.get("step");
-  const requested: StepId = stepIds.includes(rawStep as StepId) ? (rawStep as StepId) : "activities";
+  // "interests" was the old name of the education and interests screen.
+  const alias = rawStep === "interests" ? "background" : rawStep;
+  const requested: StepId = stepIds.includes(alias as StepId) ? (alias as StepId) : "basics";
 
   const [profile, setProfile] = useState<ProfileView | null>(null);
   const [answers, setAnswers] = useState<ActivityAnswers | null>(null);
   const [interests, setInterests] = useState<Experience["careerInterests"] | null>(null);
-  const [ageBand, setAgeBand] = useState<AgeBand | null>(null);
+  const [basics, setBasics] = useState<Basics | null>(null);
+  const [background, setBackground] = useState<Background | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +58,8 @@ export function DiscoverFlow() {
       setProfile(p);
       setAnswers(p.activities);
       setInterests(p.experience.careerInterests);
-      setAgeBand(p.about.ageBand);
+      setBasics({ name: p.about.name, ageBand: p.about.ageBand, location: p.about.location, situation: p.about.situation });
+      setBackground({ educationLevel: p.about.educationLevel, fieldOfStudy: p.about.fieldOfStudy, qualification: p.about.qualification });
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : "We couldn't load your answers.");
     }
@@ -81,7 +86,7 @@ export function DiscoverFlow() {
   if (loadError) {
     return <ErrorState title="We couldn't load your answers" message={loadError} action={<Button onClick={load}>Try again</Button>} />;
   }
-  if (!profile || !answers || !interests) return <LoadingState message="Loading your answers…" />;
+  if (!profile || !answers || !interests || !basics || !background) return <LoadingState message="Loading your answers…" />;
 
   const selected = orderedSelection(answers);
   // Steps can't be skipped ahead of their inputs: details need at least one activity.
@@ -105,15 +110,16 @@ export function DiscoverFlow() {
     setError(null);
     try {
       if (step === "activities" || step === "details") setAnswers(await saveActivities(answers!));
-      if (step === "interests") {
+      if (step === "basics" && basics!.ageBand) {
+        const { about } = await api<{ about: About }>("/api/profile/about", { method: "PUT", body: { ...basics, ageBand: basics!.ageBand } });
+        setProfile({ ...profile!, about });
+      }
+      if (step === "background") {
         const res = await api<{ experience: Experience }>("/api/profile/experience", {
           method: "PUT",
           body: { ...profile!.experience, careerInterests: interests },
         });
-        let about = profile!.about;
-        if (ageBand && ageBand !== about.ageBand) {
-          about = (await api<{ about: About }>("/api/profile/about", { method: "PUT", body: { ageBand } })).about;
-        }
+        const { about } = await api<{ about: About }>("/api/profile/about", { method: "PUT", body: { basics: background } });
         setProfile({ ...profile!, experience: res.experience, about });
       }
       router.push(href(target, i));
@@ -139,7 +145,18 @@ export function DiscoverFlow() {
   let back: (() => void) | null = null;
   let next: { label: string; onClick: () => void; disabled?: boolean; hint?: string } | null = null;
 
-  if (step === "activities") {
+  if (step === "basics") {
+    next = {
+      label: "Continue",
+      onClick: () => go("background"),
+      disabled: !basics.ageBand,
+      hint: !basics.ageBand ? "Choose your age range to continue." : undefined,
+    };
+  } else if (step === "background") {
+    back = () => go("basics");
+    next = { label: "Continue", onClick: () => go("activities") };
+  } else if (step === "activities") {
+    back = () => go("background");
     next = {
       label: "Continue",
       onClick: () => go("details", 0),
@@ -151,19 +168,10 @@ export function DiscoverFlow() {
     back = () => (detailIndex > 0 ? go("details", detailIndex - 1) : go("activities"));
     next = {
       label: detailIndex < selected.length - 1 ? "Next activity" : "Continue",
-      onClick: () => (needsNote ? setError("Tell us briefly what you've done, or go back and untick this card.") : detailIndex < selected.length - 1 ? go("details", detailIndex + 1) : go("interests")),
-    };
-  } else if (step === "interests") {
-    const none = interests.areas.length === 0 && !interests.notes.trim();
-    back = () => go("details", Math.max(selected.length - 1, 0));
-    next = {
-      label: "Continue",
-      onClick: () => go("connect"),
-      disabled: none || !ageBand,
-      hint: !ageBand ? "Choose your age range to continue." : none ? "Pick at least one area to continue." : undefined,
+      onClick: () => (needsNote ? setError("Tell us briefly what you've done, or go back and untick this card.") : detailIndex < selected.length - 1 ? go("details", detailIndex + 1) : go("connect")),
     };
   } else {
-    back = () => go("interests");
+    back = () => go("details", Math.max(selected.length - 1, 0));
   }
 
   return (
@@ -171,15 +179,14 @@ export function DiscoverFlow() {
       <FlowProgress step={step} detail={step === "details" && selected.length > 1 ? { index: detailIndex, total: selected.length } : null} />
 
       <div className="mt-10">
-        {step === "activities" ? (
+        {step === "basics" ? (
+          <BasicsStep value={basics} onChange={(v) => setBasics(v)} />
+        ) : step === "background" ? (
+          <BackgroundStep value={background} onChange={(v) => setBackground(v)} interests={interests} onInterestsChange={(v) => setInterests(v)} />
+        ) : step === "activities" ? (
           <ActivitiesStep answers={answers} onChange={update} storyCount={countStories(profile.experience)} />
         ) : step === "details" && current ? (
           <DetailsStep key={current.id} activityId={current.id} answers={answers} onChange={update} />
-        ) : step === "interests" ? (
-          <div className="space-y-14">
-            <AgePicker value={ageBand} onChange={setAgeBand} />
-            <InterestsPicker value={interests} onChange={(v) => setInterests(v)} />
-          </div>
         ) : (
           <ConnectStep
             about={profile.about}
@@ -198,7 +205,7 @@ export function DiscoverFlow() {
       ) : null}
 
       {step !== "connect" ? (
-        <div className="sticky bottom-0 z-10 -mx-5 mt-10 border-t border-line bg-ivory/95 px-5 py-4 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-7 sm:backdrop-blur-none">
+        <div className="sticky bottom-14 z-10 -mx-5 mt-10 border-t border-line bg-ivory/95 px-5 py-4 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-7 sm:backdrop-blur-none">
           <div className="flex items-center justify-between gap-3">
             {back ? (
               <Button variant="ghost" onClick={back} disabled={saving}>
@@ -237,7 +244,7 @@ function FlowProgress({ step, detail }: { step: StepId; detail: { index: number;
   const index = stepIds.indexOf(step);
   return (
     <nav aria-label="Discovery steps">
-      <ol className="grid grid-cols-4 gap-2">
+      <ol className="grid grid-cols-5 gap-2">
         {stepIds.map((id, i) => (
           <li key={id} aria-current={i === index ? "step" : undefined}>
             <span className={cn("block h-1 rounded-full", i < index ? "bg-sage" : i === index ? "bg-terracotta" : "bg-beige")} />

@@ -4,13 +4,13 @@ import { emptyActivityAnswers } from "@/lib/activities/schema";
 import { emptyExperience, experienceSchema } from "@/lib/experience/schema";
 import { discoveryReadiness } from "./readiness";
 
-const adult = { ageBand: "18-24" as const, guardianConsent: null };
+const adult = { ...emptyAbout(), ageBand: "18-24" as const };
 const interested = () => experienceSchema.parse({ careerInterests: { areas: ["Entrepreneurship"] } });
 
 describe("discovery readiness", () => {
   it("is not ready when nothing is filled in", () => {
     const r = discoveryReadiness(emptyExperience(), emptyActivityAnswers(), emptyAbout());
-    expect(r.problems.map((p) => p.section)).toEqual(["overall", "careerInterests", "about"]);
+    expect(r.problems.map((p) => p.section)).toEqual(["overall", "about"]);
   });
 
   it("is ready with one activity card and an interest, no typing needed", () => {

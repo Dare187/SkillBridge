@@ -313,7 +313,7 @@ function ProjectCard({
         </div>
         <div className="flex flex-wrap gap-2">
           <Badge tone={p.level === "starter" ? "sage" : "gold"} title={levelInfo[p.level].detail}>
-            {levelInfo[p.level].label}
+            Difficulty: {levelInfo[p.level].label}
           </Badge>
           <Badge tone={entry.status === "done" ? "sage" : "neutral"} data-status={entry.status}>
             {statusLabel[entry.status]}
@@ -321,6 +321,12 @@ function ProjectCard({
         </div>
       </div>
       <p className="mt-4 max-w-3xl leading-relaxed text-espresso-700">{p.summary}</p>
+      {p.tools.length ? (
+        <p className="mt-3 text-sm text-espresso-700">
+          <span className="font-semibold text-espresso">Tools: </span>
+          {p.tools.join(", ")}
+        </p>
+      ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         {p.skills.map((s) => (
           <Badge key={s.skill} tone={s.skillKind === "gap" ? "terracotta" : "sage"}>

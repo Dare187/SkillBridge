@@ -34,6 +34,7 @@ export const modelProjectsSchema = z.object({
       evidence: z.array(z.string()),
       showEmployers: z.string(),
       hours: z.number(),
+      tools: z.array(z.string()),
     }),
   ),
 });
@@ -50,6 +51,8 @@ const projectSchema = z.object({
   evidence: z.array(z.string().min(3).max(200)).min(1).max(4),
   showEmployers: z.string().min(10).max(400),
   hours: z.number().int().min(1).max(30),
+  /** Suggested tools, described generically where possible. Added later, so older projects default to none. */
+  tools: z.array(z.string().min(2).max(80)).max(5).default([]),
 });
 export type Project = z.infer<typeof projectSchema>;
 

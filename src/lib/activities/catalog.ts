@@ -36,6 +36,7 @@ const baseActivities = [
       { id: "selling.what", prompt: "What do you sell?", kind: "multi", options: o("Physical products", "Digital products", "Services", "Other") },
       { id: "selling.channels", prompt: "How do you usually sell?", kind: "multi", options: o("WhatsApp", "Instagram", "Physical shop", "Website", "Word of mouth") },
       { id: "selling.enquiries", prompt: "Have you handled customer enquiries?", kind: "single", options: yesNo },
+      { id: "selling.orders", prompt: "Have you managed payments or orders?", kind: "single", options: yesNo },
     ],
     notePrompt: "Optional: what do you sell? e.g. hair products, phone accessories, catering",
   },
@@ -57,6 +58,7 @@ const baseActivities = [
       { id: "design.tools", prompt: "What tools have you used?", kind: "multi", options: o("Canva", "Photoshop", "Illustrator", "Figma", "Other") },
       { id: "design.outputs", prompt: "What have you designed?", kind: "multi", options: o("Flyers and posters", "Logos and branding", "Social media graphics", "App or website screens", "Other") },
       { id: "design.forOthers", prompt: "Have you designed for other people or businesses?", kind: "single", options: yesNo },
+      { id: "design.samples", prompt: "Do you have samples of your work?", kind: "single", options: o("Yes, I can upload or link them", "Not yet") },
     ],
   },
   {
@@ -65,7 +67,7 @@ const baseActivities = [
     short: "Event organising",
     followUps: [
       { id: "events.types", prompt: "What type of events have you helped organise?", kind: "multi", options: o("Church events", "School events", "Community events", "Business events", "Other") },
-      { id: "events.responsibilities", prompt: "What responsibilities have you handled?", kind: "multi", options: o("Planning", "Budgeting", "Coordination", "Publicity", "Registration") },
+      { id: "events.responsibilities", prompt: "What responsibilities have you handled?", kind: "multi", options: o("Planning", "Budgeting", "Coordination", "Publicity", "Registration", "Logistics") },
       { id: "events.size", prompt: "How big was the largest event?", kind: "single", options: o("Under 50 people", "50 to 200 people", "Over 200 people") },
     ],
   },
@@ -128,6 +130,26 @@ const baseActivities = [
     followUps: [
       { id: "repair.what", prompt: "What do you repair or build?", kind: "multi", options: o("Phones and electronics", "Computers", "Vehicles", "Furniture or woodwork", "Electrical wiring", "Plumbing", "Clothes and tailoring", "Other") },
       { id: "repair.forOthers", prompt: "Do you do it for other people?", kind: "single", options: o("Yes, for payment", "Yes, for free", "No, just for myself") },
+    ],
+  },
+  {
+    id: "lead",
+    label: "I lead or coordinate groups",
+    short: "Leading groups",
+    followUps: [
+      { id: "lead.groups", prompt: "What groups have you led or coordinated?", kind: "multi", options: o("Class or study group", "Church or youth group", "Club or society", "Team at work", "Community or estate group", "Other") },
+      { id: "lead.tasks", prompt: "What did you do?", kind: "multi", options: o("Shared out tasks", "Ran meetings", "Kept people informed", "Settled disagreements", "Tracked progress") },
+      { id: "lead.size", prompt: "How many people?", kind: "single", options: o("Under 10", "10 to 50", "Over 50") },
+    ],
+  },
+  {
+    id: "problems",
+    label: "I solve practical problems",
+    short: "Solving problems",
+    followUps: [
+      { id: "problems.kind", prompt: "What kind of problems?", kind: "multi", options: o("Fixing things that broke", "Making a process faster or cheaper", "Helping people sort out issues", "Finding information others couldn't", "Other") },
+      { id: "problems.where", prompt: "Where?", kind: "multi", options: o("At home or for family", "At school", "At work", "In my business", "In my community") },
+      { id: "problems.tech", prompt: "Have you used technology to improve how something is done?", kind: "single", options: yesNo },
     ],
   },
   {

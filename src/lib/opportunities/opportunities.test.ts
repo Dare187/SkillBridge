@@ -54,11 +54,11 @@ describe("matchOpportunities", () => {
     expect(out.some((o) => o.id === "s-solar-apprentice")).toBe(false);
   });
 
-  it("shows under-16s only open training, mentors and communities", () => {
+  it("shows under-16s only open training, mentors, communities and church groups", () => {
     const out = matchOpportunities(input({ ageBand: "under-16" }));
     expect(out.length).toBeGreaterThan(0);
     for (const o of out) {
-      expect(["training", "mentor", "community"]).toContain(o.type);
+      expect(["training", "mentor", "community", "church"]).toContain(o.type);
       expect(o.minAge).toBe("any");
     }
   });

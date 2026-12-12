@@ -13,6 +13,7 @@ Rules:
 - evidence: one to four things to capture as proof, such as "before and after photos", "a short write-up of what you did and what changed", "the finished file" or "a thank-you message from the person you helped". Never likes, followers, views or other engagement numbers.
 - showEmployers: one or two sentences on how to present this to an employer or opportunity provider.
 - hours: a realistic total estimate.
+- tools: one to four suggested tools, free or low-cost and easy to get in Nigeria (for example "Canva (free)", "Google Sheets", "WhatsApp Business", "your phone camera"). Name a brand only when it is genuinely free or widely used; never require paid software.
 - Age: under 16, school, home, family business, clubs and volunteering only, and nothing about jobs or internships; 16 to 17, supervised or volunteer settings; 18 and over, may include freelance or work for a small business.
 - intro: two sentences, simple, clear, encouraging, realistic and honest.
 - Never state pay figures. Never say someone cannot do something.

@@ -38,7 +38,7 @@ const overlaps = (a: string, b: string) => {
 
 /** Which listings someone of this age can see. Under-16s see learning and community only. */
 export function allowedForAge(o: Opportunity, ageBand: AgeBand | null): boolean {
-  if (ageBand === "under-16") return o.minAge === "any" && (o.type === "training" || o.type === "community" || o.type === "mentor");
+  if (ageBand === "under-16") return o.minAge === "any" && (o.type === "training" || o.type === "community" || o.type === "mentor" || o.type === "church");
   if (ageBand === "16-17") return o.minAge !== "18+";
   return true;
 }

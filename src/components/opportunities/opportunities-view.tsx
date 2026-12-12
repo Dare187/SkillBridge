@@ -20,6 +20,7 @@ export function OpportunitiesView() {
   const [data, setData] = useState<Response | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [format, setFormat] = useState<"any" | "Remote" | "In person" | "Hybrid">("any");
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -76,7 +77,9 @@ export function OpportunitiesView() {
 
   const saved = new Set(data.saved);
   const counts = Object.fromEntries(opportunityTypes.map((t) => [t, data.items.filter((o) => o.type === t).length])) as Record<OpportunityType, number>;
-  const shown = data.items.filter((o) => (filter === "all" ? true : filter === "saved" ? saved.has(o.id) : o.type === filter));
+  const shown = data.items
+    .filter((o) => (filter === "all" ? true : filter === "saved" ? saved.has(o.id) : o.type === filter))
+    .filter((o) => format === "any" || o.format === format);
   const tabs: Array<{ id: Filter; label: string; count: number }> = [
     { id: "all", label: "All", count: data.items.length },
     ...opportunityTypes.filter((t) => counts[t] > 0).map((t) => ({ id: t, label: typeInfo[t].plural, count: counts[t] })),
@@ -96,7 +99,7 @@ export function OpportunitiesView() {
       ) : null}
       {data.ageBand === "under-16" ? (
         <Notice tone="sage" className="mb-8">
-          We&rsquo;re showing training, mentors and communities that are open to your age. Jobs and internships will
+          We&rsquo;re showing training, mentors, communities and church groups that are open to your age. Jobs and internships will
           appear when you&rsquo;re older.
         </Notice>
       ) : data.ageBand === "16-17" ? (
@@ -119,6 +122,24 @@ export function OpportunitiesView() {
             )}
           >
             {t.label} <span className={cn("ml-1", filter === t.id ? "text-beige" : "text-muted")}>{t.count}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Where the work happens">
+        <span className="text-xs text-muted">Where:</span>
+        {(["any", "Remote", "In person", "Hybrid"] as const).map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={format === f}
+            data-format-filter={f}
+            onClick={() => setFormat(f)}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs transition-colors",
+              format === f ? "border-terracotta-700 bg-terracotta-700 text-ivory" : "border-line bg-paper text-espresso-700 hover:border-taupe",
+            )}
+          >
+            {f === "any" ? "Anywhere" : f}
           </button>
         ))}
       </div>
@@ -158,6 +179,21 @@ export function OpportunitiesView() {
                     <span className="flex items-center gap-1">
                       <Clock className="size-3.5" aria-hidden /> {o.commitment}
                     </span>
+                  </p>
+                  {o.skills.length ? (
+                    <p className="mt-3 text-xs text-espresso-700">
+                      <span className="font-semibold">Skills asked for:</span> {o.skills.join(", ")}
+                    </p>
+                  ) : null}
+                  <p className="mt-2 text-xs text-muted" data-apply>
+                    {o.deadline ? <>Closes {new Date(o.deadline + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · </> : <>No deadline listed · </>}
+                    {o.applyUrl ? (
+                      <a href={o.applyUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                        Apply on the organiser&rsquo;s site
+                      </a>
+                    ) : (
+                      "Application link: not available for sample listings"
+                    )}
                   </p>
                   <div className="mt-auto pt-5">
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-espresso">Why it&rsquo;s here</p>

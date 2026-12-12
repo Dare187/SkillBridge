@@ -60,6 +60,7 @@ export function validateProjects(raw: ModelProjects, input: ProjectsInput): Vali
       evidence,
       showEmployers: showEmployers.slice(0, 400),
       hours: Math.round(Math.min(Math.max(p.hours, 1), 30)),
+      tools: list(p.tools ?? [], 2, 80).slice(0, 5),
     });
   }
   if (!projects.length) return null;
