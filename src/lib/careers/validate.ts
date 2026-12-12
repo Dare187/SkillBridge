@@ -1,16 +1,28 @@
 import { isMinor } from "@/lib/about/schema";
 import { skillId } from "@/lib/skills/schema";
-import { ADULT_ROUTE, cleanText, flaggedText } from "@/lib/guards";
-import { careersSchema, type Careers, type CareersInput, type ModelCareers, type Readiness } from "./schema";
+import { ADULT_ROUTE, cleanText, flaggedText, OVERCLAIM } from "@/lib/guards";
+import { careersSchema, difficultyLevels, type Careers, type CareersInput, type Difficulty, type ModelCareers, type Readiness } from "./schema";
+import { computeSuitability } from "./suitability";
 
 const clean = cleanText;
-const flagged = flaggedText;
+/** Doom or guarantee claims about the future of work are unsupported, so they are removed. */
+const flagged = (t: string) => flaggedText(t) || OVERCLAIM.test(t);
+
+const baseDifficulty: Record<Readiness, Difficulty> = { "strong-start": "low", "some-groundwork": "moderate", "bigger-step": "high" };
+/** The harder of what the evidence says and what the AI says (for example, a role that needs a formal qualification). */
+const harder = (a: Difficulty, b: Difficulty) => (difficultyLevels.indexOf(a) >= difficultyLevels.indexOf(b) ? a : b);
 
 /** How ready someone is, from how many evidence-backed skills match and how many essential gaps remain. */
 export function readinessFor(matched: number, essentialGaps: number): Readiness {
   if (matched >= 2 && essentialGaps <= 1) return "strong-start";
   if (matched >= 1 && essentialGaps <= 2) return "some-groundwork";
   return "bigger-step";
+}
+
+function difficultyReasonFor(level: Difficulty, readiness: Readiness): string {
+  if (level === "low") return "You already have several of the skills this needs, so it builds directly on what you do.";
+  if (level === "moderate") return readiness === "strong-start" ? "Your skills fit, but this work usually needs some extra training or qualifications." : "You have a base to build on, with a few essential skills still to learn.";
+  return "This needs several essential skills you haven't shown yet, and may need formal training or industry experience.";
 }
 
 export type ValidatedCareers = { careers: Careers; removedClaims: number };
@@ -70,7 +82,7 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
         continue;
       }
       gapNames.add(key);
-      gaps.push({ name: name.slice(0, 60), importance: g.importance, why: why.slice(0, 300), howToBuild: howToBuild.slice(0, 300) });
+      gaps.push({ name: name.slice(0, 60), importance: g.importance, type: g.type, why: why.slice(0, 300), howToBuild: howToBuild.slice(0, 300) });
       if (gaps.length === 5) break;
     }
 
@@ -93,6 +105,43 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
       );
     }
 
+    const list = (items: string[], max: number, len: number) => {
+      const kept = items.map(clean).filter((t) => t.length >= 2 && !flagged(t) && !(under16 && ADULT_ROUTE.test(t)));
+      removed += items.length - kept.length;
+      return kept.slice(0, max).map((t) => t.slice(0, len));
+    };
+    const one = (t: string, len: number) => {
+      const c = clean(t);
+      if (c && (flagged(c) || (under16 && ADULT_ROUTE.test(c)))) {
+        removed++;
+        return "";
+      }
+      return c.slice(0, len);
+    };
+    const readiness = readinessFor(grounded.length, gaps.filter((g) => g.importance === "essential").length);
+    const level = harder(baseDifficulty[readiness], p.difficulty);
+    const reason = one(p.difficultyReason, 400);
+    const future = {
+      lasting: list(p.future.lasting, 4, 200),
+      automation: list(p.future.automation, 4, 200),
+      emerging: list(p.future.emerging, 4, 200),
+      futureProofing: one(p.future.futureProofing, 500),
+    };
+    const suitability = computeSuitability({
+      matched: grounded.map((m) => ({ type: skills.get(m.skillId)!.type as "demonstrated" | "self-reported", application: skills.get(m.skillId)!.application })),
+      essentialGaps: gaps.filter((g) => g.importance === "essential").length,
+      inInterests: interests.has(p.area),
+      hasInterests: interests.size > 0,
+      ai: {
+        personality: p.fit.personality,
+        personalityReason: one(p.fit.personalityReason, 240),
+        education: p.fit.education,
+        educationReason: one(p.fit.educationReason, 240),
+        opportunity: p.fit.opportunity,
+        opportunityReason: one(p.fit.opportunityReason, 240),
+      },
+    });
+
     seen.add(id);
     paths.push({
       id,
@@ -104,8 +153,18 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
       matchedSkills: matchedSkills.slice(0, 6),
       gaps,
       entryRoutes,
-      readiness: readinessFor(grounded.length, gaps.filter((g) => g.importance === "essential").length),
+      readiness,
       matchesInterest: interests.has(p.area),
+      responsibilities: list(p.responsibilities, 5, 200),
+      industries: list(p.industries, 5, 120),
+      difficulty: { level, reason: reason && level === p.difficulty ? reason : difficultyReasonFor(level, readiness) },
+      opportunities: {
+        jobTitles: list(p.opportunities.jobTitles, 5, 80),
+        progression: one(p.opportunities.progression, 400),
+        independentWork: one(p.opportunities.independentWork, 400),
+      },
+      suitability,
+      future: future.lasting.length || future.emerging.length ? future : null,
     });
     if (paths.length === 3) break;
   }

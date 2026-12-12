@@ -10,12 +10,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
+import { RoadmapTable } from "./roadmap-table";
 
 type PathOption = { id: string; title: string; readiness: Readiness };
+type RoadmapSummary = { id: string; pathId: string; pathTitle: string; hoursPerWeek: number; total: number; done: number };
 type RoadmapResponse = {
   result: StoredRoadmap | null;
   progress: RoadmapProgress | null;
   paths?: PathOption[];
+  roadmaps?: RoadmapSummary[];
   stale: boolean;
   mode: "live" | "demo";
 };
@@ -32,6 +35,8 @@ const hoursLabel = (h: number) => `${h} hour${h === 1 ? "" : "s"}`;
 export function RoadmapView() {
   const [data, setData] = useState<RoadmapResponse | null>(null);
   const [paths, setPaths] = useState<PathOption[]>([]);
+  const [roadmaps, setRoadmaps] = useState<RoadmapSummary[]>([]);
+  const [batch, setBatch] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
@@ -42,13 +47,15 @@ export function RoadmapView() {
   const [saving, setSaving] = useState<string | null>(null);
   const [tickError, setTickError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forPath?: string) => {
     setLoadError(null);
     try {
-      const res = await api<RoadmapResponse>("/api/analysis/roadmap");
+      const res = await api<RoadmapResponse>(`/api/analysis/roadmap${forPath ? `?pathId=${encodeURIComponent(forPath)}` : ""}`);
       setData(res);
       setPaths(res.paths ?? []);
-      setPathId(res.result?.pathId ?? res.paths?.[0]?.id ?? null);
+      setRoadmaps(res.roadmaps ?? []);
+      setPathId(res.result?.pathId ?? forPath ?? res.paths?.[0]?.id ?? null);
+      setChoosing(!res.result && !!forPath);
       if (res.result) setHours(res.result.hoursPerWeek);
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : "We couldn't load your roadmap.");
@@ -72,12 +79,31 @@ export function RoadmapView() {
     setRunError(null);
     setTick(0);
     try {
-      const res = await api<RoadmapResponse>("/api/analysis/roadmap", { method: "POST", body: { pathId, hoursPerWeek: hours, force } });
-      setData((d) => ({ ...res, paths: d?.paths }));
-      setChoosing(false);
+      await api<RoadmapResponse>("/api/analysis/roadmap", { method: "POST", body: { pathId, hoursPerWeek: hours, force } });
+      await load(pathId);
     } catch (e) {
       setRunError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
     } finally {
+      setRunning(false);
+    }
+  }
+
+  /** Make a roadmap for every path that doesn't have one yet, one after another, at the same weekly time. */
+  async function makeOthers(missing: PathOption[]) {
+    setRunning(true);
+    setRunError(null);
+    setTick(0);
+    try {
+      for (const p of missing) {
+        setBatch(p.title);
+        await api<RoadmapResponse>("/api/analysis/roadmap", { method: "POST", body: { pathId: p.id, hoursPerWeek: hours, force: false } });
+      }
+      await load(data?.result?.pathId);
+    } catch (e) {
+      setRunError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
+      await load(data?.result?.pathId);
+    } finally {
+      setBatch(null);
       setRunning(false);
     }
   }
@@ -90,7 +116,7 @@ export function RoadmapView() {
     setSaving(taskId);
     setTickError(null);
     try {
-      const res = await api<{ progress: RoadmapProgress }>("/api/analysis/roadmap/progress", { method: "PUT", body: { taskId, done } });
+      const res = await api<{ progress: RoadmapProgress }>("/api/analysis/roadmap/progress", { method: "PUT", body: { roadmapId: previous.roadmapId, taskId, done } });
       setData((d) => (d ? { ...d, progress: res.progress } : d));
     } catch (e) {
       setData((d) => (d ? { ...d, progress: previous } : d));
@@ -100,7 +126,7 @@ export function RoadmapView() {
     }
   }
 
-  if (loadError) return <ErrorState message={loadError} action={<Button onClick={load}>Try again</Button>} />;
+  if (loadError) return <ErrorState message={loadError} action={<Button onClick={() => load()}>Try again</Button>} />;
   if (!data) return <LoadingState message="Loading…" />;
 
   if (!paths.length && !data.result) {
@@ -131,7 +157,7 @@ export function RoadmapView() {
           <p role="status" aria-live="polite" className="mt-6 font-display text-3xl">
             {progressMessages[tick % progressMessages.length]}
           </p>
-          <p className="mt-3 text-sm text-muted">This can take up to a minute.</p>
+          <p className="mt-3 text-sm text-muted">{batch ? `Now: ${batch}. ` : ""}This can take up to a minute.</p>
         </Card>
       </div>
     );
@@ -196,13 +222,51 @@ export function RoadmapView() {
     </Card>
   );
 
+  const roadmapFor = new Map(roadmaps.map((r) => [r.pathId, r]));
+  const missing = paths.filter((p) => !roadmapFor.has(p.id));
+  const tabs =
+    paths.length > 1 && roadmaps.length ? (
+      <nav aria-label="Roadmaps by career path" className="mb-8">
+        <p className="label-caps text-muted">A roadmap for each career path</p>
+        <div className="mt-3 flex flex-wrap gap-2" role="tablist">
+          {paths.map((p) => {
+            const r = roadmapFor.get(p.id);
+            const active = (choosing ? pathId : data.result?.pathId) === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-path-tab={p.id}
+                onClick={() => (r ? load(p.id) : (setPathId(p.id), setChoosing(true)))}
+                className={cn(
+                  "rounded-full border px-4 py-2 text-sm transition-colors",
+                  active ? "border-terracotta bg-terracotta/10 font-semibold text-espresso" : "border-line bg-paper text-espresso-700 hover:border-taupe",
+                )}
+              >
+                {p.title}
+                <span className="ml-2 text-xs text-muted">{r ? `${r.done}/${r.total}` : "Not made yet"}</span>
+              </button>
+            );
+          })}
+        </div>
+        {missing.length && data.result && !choosing ? (
+          <Button variant="secondary" className="mt-4" onClick={() => makeOthers(missing)}>
+            Make the other {missing.length === 1 ? "roadmap" : `${missing.length} roadmaps`} ({hoursLabel(hours)} a week)
+          </Button>
+        ) : null}
+      </nav>
+    ) : null;
+
   if (!data.result || choosing) {
     return (
       <div className="max-w-4xl">
         {demoBanner}
         {errorPanel}
-        {data.result ? (
-          <Notice className="mb-6">A new roadmap starts your progress again. Your ticks stay with the old plan only.</Notice>
+        {tabs}
+        {data.result && roadmapFor.has(pathId ?? "") ? (
+          <Notice className="mb-6">A new roadmap for this path starts its progress again.</Notice>
         ) : null}
         {picker}
       </div>
@@ -219,6 +283,7 @@ export function RoadmapView() {
     <div>
       {demoBanner}
       {errorPanel}
+      {tabs}
       {data.stale ? (
         <Notice className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <span>Your career paths have changed since this roadmap was made.</span>
@@ -253,6 +318,16 @@ export function RoadmapView() {
       </div>
 
       {tickError ? <div className="mt-6"><ErrorState title="Not saved" message={tickError} /></div> : null}
+
+      <details className="mt-8 group">
+        <summary className="cursor-pointer text-sm font-semibold text-terracotta-700">See the plan as a table</summary>
+        <div className="mt-4">
+          <RoadmapTable roadmap={roadmap} />
+        </div>
+      </details>
+      <p className="mt-6 max-w-3xl text-sm text-muted">
+        Ninety days builds a solid start, not expertise. Keep going after the plan ends, and pick roles that match where you really are.
+      </p>
 
       <ol className="mt-10 space-y-10">
         {roadmap.phases.map((phase, i) => {
@@ -328,10 +403,22 @@ export function RoadmapView() {
                   ))}
                 </ol>
 
-                <p className="mt-8 rounded-[var(--radius-control)] bg-ivory p-4 text-sm text-espresso-700">
-                  <span className="font-semibold text-espresso">Milestone: </span>
-                  {phase.milestone}
-                </p>
+                <div className="mt-8 rounded-[var(--radius-control)] bg-ivory p-4 text-sm text-espresso-700">
+                  <p>
+                    <span className="font-semibold text-espresso">Milestone: </span>
+                    {phase.milestone}
+                  </p>
+                  {phase.successIndicators.length ? (
+                    <div className="mt-2">
+                      <span className="font-semibold text-espresso">You&rsquo;ll know it&rsquo;s working when: </span>
+                      <ul className="mt-1 list-disc pl-5">
+                        {phase.successIndicators.map((t) => (
+                          <li key={t}>{t}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
               </Card>
             </li>
           );
@@ -349,8 +436,11 @@ export function RoadmapView() {
           <ButtonLink href="/careers" variant="secondary">
             My career paths
           </ButtonLink>
+          <ButtonLink href="/report" variant="secondary">
+            Full career report
+          </ButtonLink>
           <Button variant="secondary" onClick={() => setChoosing(true)}>
-            Change path or time
+            Change time or remake
           </Button>
         </div>
       </div>

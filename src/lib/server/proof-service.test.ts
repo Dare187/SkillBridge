@@ -38,7 +38,7 @@ const careers = (profileId: string) => ({
           whyFit: "You already help in a shop.",
           styleFit: "You like working with people.",
           matchedSkills: [{ skillId: "customer-service", how: "Core of the job." }],
-          gaps: [{ name: "Basic digital skills", importance: "essential", why: "Shops use phones.", howToBuild: "Take a free spreadsheet course." }],
+          gaps: [{ name: "Basic digital skills", importance: "essential", type: "technical", why: "Shops use phones.", howToBuild: "Take a free spreadsheet course." }],
           entryRoutes: ["Ask local shops about weekend work."],
           readiness: "strong-start",
           matchesInterest: false,

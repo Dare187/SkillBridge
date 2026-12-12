@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import { dimensions } from "@/lib/preferences/questions";
 import type { StoredInsights, StyleKey } from "@/lib/insights/schema";
+import { TraitProfileSection } from "./trait-profile";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -194,6 +195,18 @@ export function InsightsView() {
           ))}
         </ul>
       </section>
+
+      {insights.traitProfile ? (
+        <section className="mt-14" aria-labelledby="traits-heading">
+          <h2 id="traits-heading" className="font-display text-4xl">
+            Your trait profile
+          </h2>
+          <p className="mt-2 text-sm text-muted">Ten traits, each scored 1 to 5 from what you&rsquo;ve shown.</p>
+          <div className="mt-6">
+            <TraitProfileSection profile={insights.traitProfile} skillName={(id) => skillById.get(id)?.name ?? null} />
+          </div>
+        </section>
+      ) : null}
 
       {insights.workStyle.length ? (
         <section className="mt-14" aria-labelledby="style-heading">

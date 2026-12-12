@@ -32,7 +32,7 @@ describe("the family shop example", () => {
   it("suggests skills to develop that they don't already have, and where their skills apply", () => {
     expect(result.analysis.skillsToDevelop.length).toBeGreaterThan(0);
     for (const g of result.analysis.skillsToDevelop) expect(names).not.toContain(g.name);
-    expect(result.analysis.careerApplications.map((c) => c.title)).toContain("Customer service");
+    expect(result.analysis.careerApplications.map((c) => c.title)).toContain("Customer service and communication");
   });
 
   it("drops skills to develop that repeat an identified skill", () => {

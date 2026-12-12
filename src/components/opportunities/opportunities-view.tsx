@@ -192,6 +192,9 @@ export function OpportunitiesView() {
           <ButtonLink href="/roadmap" variant="inverse">
             My roadmap
           </ButtonLink>
+          <ButtonLink href="/report" variant="inverse">
+            My career report
+          </ButtonLink>
         </div>
       </div>
       <p className="mt-6 text-xs leading-relaxed text-muted">

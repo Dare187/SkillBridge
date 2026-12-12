@@ -11,19 +11,20 @@ import type { CareersInput, ModelCareers } from "./schema";
  */
 
 type Area = (typeof careerInterestAreas)[number];
-type Requirement = { name: string; category: string; importance: "essential" | "helpful"; why: string; howToBuild: string };
-type Role = { title: string; area: Area; summary: string; styles: DimensionKey[]; needs: Requirement[]; grow: Omit<Requirement, "category" | "importance"> };
+type GapType = ModelCareers["paths"][number]["gaps"][number]["type"];
+type Requirement = { name: string; category: string; importance: "essential" | "helpful"; type: GapType; why: string; howToBuild: string };
+type Role = { title: string; area: Area; summary: string; styles: DimensionKey[]; needs: Requirement[]; grow: Omit<Requirement, "category" | "importance" | "type"> };
 
 const req = {
-  customer: { name: "Customer service", category: "Interpersonal", importance: "essential", why: "Most of the day is spent helping people.", howToBuild: "Volunteer at a front desk, shop or church event where you deal with people." },
-  communication: { name: "Clear communication", category: "Communication", importance: "essential", why: "You'll explain things to customers and colleagues.", howToBuild: "Practise by writing short updates or explaining a topic to a friend." },
-  digital: { name: "Basic digital skills", category: "Technical and digital", importance: "essential", why: "The work uses email, spreadsheets and online tools.", howToBuild: "Take a free online course in spreadsheets and email, and practise on a real task." },
-  organisation: { name: "Organisation", category: "Organisation and planning", importance: "essential", why: "You'll keep tasks, records and schedules in order.", howToBuild: "Plan and track a small event or a week of tasks with a simple checklist." },
-  numbers: { name: "Working with numbers", category: "Analytical and problem-solving", importance: "essential", why: "You'll track figures and check they add up.", howToBuild: "Keep a simple budget or sales record in a spreadsheet for a month." },
-  selling: { name: "Selling", category: "Business and commercial", importance: "essential", why: "The job is about finding and keeping customers.", howToBuild: "Sell a small product to friends or neighbours and note what works." },
-  creative: { name: "Content creation", category: "Creative", importance: "essential", why: "You'll make posts, designs or videos.", howToBuild: "Make three posts or designs for a local business or club, for free, to build a portfolio." },
-  leadership: { name: "Leading a team", category: "Leadership", importance: "helpful", why: "Coordinating people helps you grow into senior roles.", howToBuild: "Volunteer to lead a small project at school, church or in your community." },
-  coding: { name: "Programming", category: "Technical and digital", importance: "essential", why: "You'll build and fix software.", howToBuild: "Follow a free beginner coding course and build one small website." },
+  customer: { type: "soft-skill", name: "Customer service", category: "Communication and interpersonal", importance: "essential", why: "Most of the day is spent helping people.", howToBuild: "Volunteer at a front desk, shop or church event where you deal with people." },
+  communication: { type: "soft-skill", name: "Clear communication", category: "Communication and interpersonal", importance: "essential", why: "You'll explain things to customers and colleagues.", howToBuild: "Practise by writing short updates or explaining a topic to a friend." },
+  digital: { type: "technical", name: "Basic digital skills", category: "Digital and technology", importance: "essential", why: "The work uses email, spreadsheets and online tools.", howToBuild: "Take a free online course in spreadsheets and email, and practise on a real task." },
+  organisation: { type: "soft-skill", name: "Organisation", category: "Operational and organisational", importance: "essential", why: "You'll keep tasks, records and schedules in order.", howToBuild: "Plan and track a small event or a week of tasks with a simple checklist." },
+  numbers: { type: "technical", name: "Working with numbers", category: "Analytical and cognitive", importance: "essential", why: "You'll track figures and check they add up.", howToBuild: "Keep a simple budget or sales record in a spreadsheet for a month." },
+  selling: { type: "practical-experience", name: "Selling", category: "Commercial and entrepreneurial", importance: "essential", why: "The job is about finding and keeping customers.", howToBuild: "Sell a small product to friends or neighbours and note what works." },
+  creative: { type: "practical-experience", name: "Content creation", category: "Creative", importance: "essential", why: "You'll make posts, designs or videos.", howToBuild: "Make three posts or designs for a local business or club, for free, to build a portfolio." },
+  leadership: { type: "soft-skill", name: "Leading a team", category: "Leadership and management", importance: "helpful", why: "Coordinating people helps you grow into senior roles.", howToBuild: "Volunteer to lead a small project at school, church or in your community." },
+  coding: { type: "technical", name: "Programming", category: "Technical", importance: "essential", why: "You'll build and fix software.", howToBuild: "Follow a free beginner coding course and build one small website." },
 } satisfies Record<string, Requirement>;
 
 const roles: Role[] = [
@@ -38,6 +39,32 @@ const roles: Role[] = [
   { title: "Community programme assistant", area: "Community and social impact", summary: "Helping run community or NGO programmes: events, outreach and records.", styles: ["collaboration", "flexibility"], needs: [req.customer, req.organisation, req.leadership], grow: { name: "Report writing", why: "Programmes report what they did to funders and partners.", howToBuild: "Write a one-page report on a community event you helped with." } },
   { title: "Event coordinator assistant", area: "Customer support and operations", summary: "Helping plan and run events: suppliers, schedules and guests.", styles: ["structure", "flexibility"], needs: [req.organisation, req.communication, req.leadership], grow: { name: "Budgeting", why: "Events have to stay within a budget.", howToBuild: "Make a simple budget for a small event, such as a birthday or club meeting." } },
 ];
+
+/** What each role involves and where it leads. Demo text, deliberately general. */
+const roleDetails: Record<string, { responsibilities: string[]; industries: string[]; jobTitles: string[]; progression: string; independentWork: string; demand: number }> = {
+  "Customer service representative": { responsibilities: ["Answer customer questions by phone, chat or in person", "Solve problems and log each case", "Pass harder issues to the right team"], industries: ["Telecoms", "Banking", "Retail", "Online services"], jobTitles: ["Customer service representative", "Contact centre agent", "Customer support assistant"], progression: "Team lead, then customer experience or operations roles.", independentWork: "Some companies hire remote support agents.", demand: 4 },
+  "Sales assistant": { responsibilities: ["Help customers choose products", "Handle payments", "Keep stock and displays in order"], industries: ["Retail", "Supermarkets", "Fashion", "Pharmacies"], jobTitles: ["Sales assistant", "Retail associate", "Cashier"], progression: "Senior sales, shop supervisor, then store or area manager.", independentWork: "Selling skills transfer directly to running your own trade.", demand: 4 },
+  "Small business owner": { responsibilities: ["Buy stock and set prices", "Find and keep customers", "Keep records of money in and out"], industries: ["Trading", "Food", "Fashion", "Services"], jobTitles: ["Business owner", "Trader", "Online seller"], progression: "Grow from one product or stall to a bigger business, or a team.", independentWork: "This is independent work by nature, online or in person.", demand: 4 },
+  "Administrative assistant": { responsibilities: ["Keep records and files", "Manage schedules and emails", "Prepare simple documents"], industries: ["Schools", "NGOs", "Small businesses", "Government offices"], jobTitles: ["Administrative assistant", "Office assistant", "Receptionist"], progression: "Office manager, executive assistant or operations roles.", independentWork: "Virtual assistant work can be done remotely or freelance.", demand: 3 },
+  "Bookkeeping assistant": { responsibilities: ["Record income and spending", "Match receipts to records", "Help prepare monthly summaries"], industries: ["Accounting firms", "Small businesses", "NGOs"], jobTitles: ["Bookkeeping assistant", "Accounts assistant", "Accounts clerk"], progression: "Bookkeeper, then accountant with professional qualifications.", independentWork: "Freelance bookkeeping for small businesses is common.", demand: 3 },
+  "Social media assistant": { responsibilities: ["Plan and make posts", "Reply to messages and comments", "Track what content works"], industries: ["Marketing agencies", "Fashion and beauty", "Food businesses", "NGOs"], jobTitles: ["Social media assistant", "Content assistant", "Digital marketing assistant"], progression: "Social media manager, then digital marketing roles.", independentWork: "Many small businesses hire freelancers to run their pages.", demand: 4 },
+  "Junior web developer": { responsibilities: ["Build and update web pages", "Fix bugs", "Work with designers and other developers"], industries: ["Tech companies", "Agencies", "Banks", "Startups"], jobTitles: ["Junior web developer", "Front-end developer", "Web developer intern"], progression: "Developer, then senior developer or a specialist area.", independentWork: "Freelance websites for small businesses; many remote roles.", demand: 4 },
+  "Teaching assistant or tutor": { responsibilities: ["Help learners with lessons", "Prepare materials", "Track how learners are doing"], industries: ["Schools", "Tutoring centres", "Online learning"], jobTitles: ["Teaching assistant", "Tutor", "Learning support assistant"], progression: "Teacher (with a teaching qualification) or education programme roles.", independentWork: "Private and online tutoring.", demand: 4 },
+  "Community programme assistant": { responsibilities: ["Help run programme activities", "Register participants and keep records", "Collect feedback"], industries: ["NGOs", "Community organisations", "Faith groups", "Development agencies"], jobTitles: ["Programme assistant", "Community officer", "Outreach assistant"], progression: "Programme officer, then programme manager.", independentWork: "Freelance event or outreach support for small organisations.", demand: 3 },
+  "Event coordinator assistant": { responsibilities: ["Plan schedules and suppliers", "Look after guests on the day", "Track costs"], industries: ["Events companies", "Hotels", "NGOs", "Churches and mosques"], jobTitles: ["Event assistant", "Events coordinator assistant", "Logistics assistant"], progression: "Event coordinator, then event manager.", independentWork: "Many event planners start as freelancers.", demand: 3 },
+};
+
+/** Future of work by area: general, labelled as outlook rather than prediction. */
+const futureByArea: Partial<Record<Area, { lasting: string[]; automation: string[]; emerging: string[]; futureProofing: string }>> = {
+  "Customer support and operations": { lasting: ["Handling difficult conversations with care", "Judging when a case needs a person"], automation: ["Answering simple, repeated questions (chatbots)", "Routine data entry"], emerging: ["Working alongside AI chat tools", "Basic data literacy"], futureProofing: "Get good at the cases AI tools pass on to people, and learn to use those tools well." },
+  "Sales and business development": { lasting: ["Building trust with customers", "Negotiation"], automation: ["Simple stock and sales tracking", "Routine product descriptions"], emerging: ["Selling online and on social media", "Using AI tools to write and plan content"], futureProofing: "Combine personal selling with online channels, and use digital tools to track what sells." },
+  Entrepreneurship: { lasting: ["Spotting opportunities", "Building relationships with customers"], automation: ["Bookkeeping and invoicing tasks", "Basic marketing copy"], emerging: ["Digital payments and online selling", "Using AI tools for marketing and planning"], futureProofing: "Learn the digital tools that save time on admin so you can focus on customers and growth." },
+  "Finance and accounting": { lasting: ["Judgement and checking that numbers make sense", "Explaining figures to others"], automation: ["Data entry and matching transactions"], emerging: ["Accounting software", "Data literacy"], futureProofing: "Learn accounting software early and build the judgement to explain what the numbers mean." },
+  "Marketing and communications": { lasting: ["Understanding an audience", "Creative ideas and storytelling"], automation: ["First drafts of posts and captions", "Scheduling and simple reporting"], emerging: ["Using AI tools for content, with your own judgement", "Reading simple analytics"], futureProofing: "Use AI tools to work faster, but build a portfolio that shows your own ideas and results." },
+  "Technology and software": { lasting: ["Problem-solving", "Understanding what users need"], automation: ["Writing simple, repetitive code"], emerging: ["AI-assisted coding", "Security basics"], futureProofing: "Learn to use AI coding tools while building a solid grasp of how software works." },
+  "Education and training": { lasting: ["Encouraging and supporting learners", "Explaining ideas in different ways"], automation: ["Marking simple quizzes", "Preparing first drafts of materials"], emerging: ["Using digital and AI learning tools", "Online teaching"], futureProofing: "Keep the human side of teaching at the centre and learn the digital tools that help learners." },
+  "Community and social impact": { lasting: ["Building trust in communities", "Organising people"], automation: ["Routine reporting and data entry"], emerging: ["Digital data collection", "Online fundraising and outreach"], futureProofing: "Pair community skills with simple digital tools for records, reports and outreach." },
+};
 
 function routes(ageBand: AgeBand | null, title: string): string[] {
   const role = title.toLowerCase();
@@ -67,7 +94,7 @@ export function buildDemoCareers(input: CareersInput): ModelCareers {
     .map((role) => {
       const matched = role.needs.flatMap((n) => shown.filter((s) => s.category === n.category).slice(0, 1).map((s) => ({ n, s })));
       // Missing requirements, plus one skill that would take them further in the role.
-      const gaps = [...role.needs.filter((n) => !matched.some((m) => m.n === n)), { ...role.grow, category: "", importance: "helpful" as const }];
+      const gaps = [...role.needs.filter((n) => !matched.some((m) => m.n === n)), { ...role.grow, category: "", importance: "helpful" as const, type: "industry-knowledge" as const }];
       const styleMatch = role.styles.filter((k) => leading.has(k));
       return { role, matched, gaps, styleMatch };
     })
@@ -94,8 +121,29 @@ export function buildDemoCareers(input: CareersInput): ModelCareers {
         ? `This often suits people with your preference for ${styleMatch.map((k) => dimensions[k].label.toLowerCase()).join(" and ")}.`
         : "People with many different working styles do well here, so you can shape the role around how you like to work.",
       matchedSkills: matched.map((m) => ({ skillId: m.s.id, how: `Useful here because ${m.n.why.charAt(0).toLowerCase()}${m.n.why.slice(1)}` })),
-      gaps: gaps.map(({ name, importance, why, howToBuild }) => ({ name, importance, why, howToBuild })),
+      gaps: gaps.map(({ name, importance, type, why, howToBuild }) => ({ name, importance, type, why, howToBuild })),
       entryRoutes: routes(input.ageBand, role.title),
+      responsibilities: roleDetails[role.title]?.responsibilities ?? [],
+      industries: roleDetails[role.title]?.industries ?? [],
+      difficulty: "low" as const,
+      difficultyReason: "",
+      opportunities: {
+        jobTitles: roleDetails[role.title]?.jobTitles ?? [role.title],
+        progression: roleDetails[role.title]?.progression ?? "",
+        independentWork: input.ageBand === "under-16" ? "" : (roleDetails[role.title]?.independentWork ?? ""),
+      },
+      fit: {
+        personality: 3 + Math.min(2, styleMatch.length),
+        personalityReason: styleMatch.length
+          ? `Matches your preference for ${styleMatch.map((k) => dimensions[k].label.toLowerCase()).join(" and ")}.`
+          : "Neither a strong match nor a clash with how you like to work.",
+        // The demo only knows whether education was described, so it never scores above the middle.
+        education: input.education?.length ? 3 : 0,
+        educationReason: input.education?.length ? `You've told us about ${input.education[0].title}; the full AI reads how it supports this path.` : "",
+        opportunity: roleDetails[role.title]?.demand ?? 3,
+        opportunityReason: "Demo estimate of how much this work is needed.",
+      },
+      future: futureByArea[role.area] ?? { lasting: [], automation: [], emerging: [], futureProofing: "" },
     })),
   };
 }

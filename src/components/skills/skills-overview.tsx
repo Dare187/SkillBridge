@@ -1,4 +1,4 @@
-import type { Confidence, SkillAnalysis, SkillReview } from "@/lib/skills/schema";
+import { applicationInfo, applicationOf, type Confidence, type SkillAnalysis, type SkillReview } from "@/lib/skills/schema";
 import { Card } from "@/components/ui/card";
 
 const confidenceLabel: Record<Confidence, string> = { high: "High", medium: "Medium", low: "Low" };
@@ -14,7 +14,7 @@ export function SkillsOverview({ analysis, decisions }: { analysis: SkillAnalysi
     .map((s) => ({ ...s, name: decisions[s.id]?.name ?? s.name, explanation: decisions[s.id]?.explanation ?? s.explanation }));
   const strongest = [...skills]
     .filter((s) => s.type !== "inferred")
-    .sort((a, b) => rank[a.confidence] - rank[b.confidence])
+    .sort((a, b) => rank[a.confidence] - rank[b.confidence] || (b.confidenceScore ?? 0) - (a.confidenceScore ?? 0))
     .slice(0, 3);
   const transferable = skills.filter((s) => s.transferable);
   const toDevelop = analysis.skillsToDevelop ?? [];
@@ -26,11 +26,11 @@ export function SkillsOverview({ analysis, decisions }: { analysis: SkillAnalysi
         At a glance
       </h2>
       <div className="mt-6 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-paper">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <caption className="sr-only">Your skills with supporting evidence, explanation and confidence</caption>
+        <table className="w-full min-w-[760px] text-left text-sm">
+          <caption className="sr-only">Your skills with supporting evidence, explanation, how you applied it, level and confidence</caption>
           <thead className="bg-sand/70">
             <tr>
-              {["Skill", "Supporting evidence", "Explanation", "Confidence"].map((h) => (
+              {["Skill", "Supporting evidence", "Explanation", "Applied", "Level", "Confidence"].map((h) => (
                 <th key={h} scope="col" className="label-caps px-4 py-3 font-normal text-muted">
                   {h}
                 </th>
@@ -43,17 +43,31 @@ export function SkillsOverview({ analysis, decisions }: { analysis: SkillAnalysi
                 <th scope="row" className="px-4 py-3 font-semibold text-espresso">
                   {s.name}
                   {s.hidden ? <span className="mt-1 block text-xs font-normal text-terracotta-700">Hidden skill</span> : null}
+                  <span className="mt-1 block text-xs font-normal text-muted">{s.category}</span>
                 </th>
                 <td className="px-4 py-3 text-espresso-700">
                   {s.evidence[0].kind === "image" ? s.evidence[0].quote : <>&ldquo;{s.evidence[0].quote}&rdquo;</>}
                 </td>
                 <td className="px-4 py-3 text-espresso-700">{s.explanation}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-sage-700">{confidenceLabel[s.confidence]}</td>
+                <td className="px-4 py-3 text-espresso-700" title={applicationInfo[applicationOf(s)].detail}>
+                  <span className="whitespace-nowrap">{applicationInfo[applicationOf(s)].short}</span>
+                  <span className="block text-xs text-muted">Level {applicationInfo[applicationOf(s)].n} of 4</span>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap capitalize text-espresso-700">{s.level ?? "beginner"}</td>
+                <td className="px-4 py-3 whitespace-nowrap text-sage-700">
+                  {confidenceLabel[s.confidence]}
+                  {s.confidenceScore !== null && s.confidenceScore !== undefined ? <span className="block text-xs text-muted">{s.confidenceScore}/100</span> : null}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="mt-3 text-xs leading-relaxed text-muted">
+        <span className="font-semibold">Applied</span> is how you&rsquo;ve used a skill, separate from its level:{" "}
+        {Object.values(applicationInfo).map((a) => `${a.n} ${a.label.toLowerCase()}`).join(", ")}.{" "}
+        <span className="font-semibold">Confidence</span> (0&ndash;100) shows how clearly your evidence supports it, not how impressive it is. Skills you only name or pick from a list stay low.
+      </p>
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <Card>

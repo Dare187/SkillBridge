@@ -1,18 +1,58 @@
 import { z } from "zod";
 import { sourceKinds } from "./sources";
 
+/** The eight skill groups used across SkillBridge. */
 export const skillCategories = [
-  "Communication",
-  "Interpersonal",
-  "Organisation and planning",
-  "Analytical and problem-solving",
-  "Technical and digital",
+  "Technical",
+  "Analytical and cognitive",
+  "Communication and interpersonal",
+  "Leadership and management",
   "Creative",
-  "Business and commercial",
-  "Leadership",
+  "Operational and organisational",
+  "Commercial and entrepreneurial",
+  "Digital and technology",
 ] as const;
+export type SkillCategory = (typeof skillCategories)[number];
+
+/** Categories used before the career engine spec, mapped to the current ones (for saved data). */
+export const legacyCategories: Record<string, SkillCategory> = {
+  Communication: "Communication and interpersonal",
+  Interpersonal: "Communication and interpersonal",
+  "Organisation and planning": "Operational and organisational",
+  "Analytical and problem-solving": "Analytical and cognitive",
+  "Technical and digital": "Digital and technology",
+  "Business and commercial": "Commercial and entrepreneurial",
+  Leadership: "Leadership and management",
+};
+const categoryField = z.preprocess((v) => (typeof v === "string" && v in legacyCategories ? legacyCategories[v] : v), z.enum(skillCategories));
+
+/**
+ * How developed a skill looks from the evidence. Informal or introductory use is never "advanced":
+ * advanced needs several pieces of concrete, demonstrated evidence.
+ */
+export const skillLevels = ["beginner", "intermediate", "advanced"] as const;
+export type SkillLevel = (typeof skillLevels)[number];
+
+/**
+ * How the skill has been applied, kept separate from proficiency (level). Repeated use doesn't by itself mean advanced.
+ * theoretical: studied or understood, no practical use shown. assisted: used with guidance or supervision.
+ * independent: used on their own to finish a task or solve a problem. repeated: used across several situations or with results.
+ */
+export const applicationLevels = ["theoretical", "assisted", "independent", "repeated"] as const;
+export type ApplicationLevel = (typeof applicationLevels)[number];
+export const applicationInfo: Record<ApplicationLevel, { n: number; label: string; short: string; detail: string }> = {
+  theoretical: { n: 1, label: "Theoretical knowledge", short: "Understood", detail: "Studied or understood, but not yet shown in practice." },
+  assisted: { n: 2, label: "Assisted application", short: "Practised with help", detail: "Used with guidance, supervision or help." },
+  independent: { n: 3, label: "Independent demonstration", short: "Done on your own", detail: "Used on your own to finish a task or solve a problem." },
+  repeated: { n: 4, label: "Repeated and proven application", short: "Done repeatedly", detail: "Used across several situations, or with results you can point to." },
+};
+/** Older analyses have no application level; this is the closest reading of their type. */
+export const applicationOf = (s: { application?: ApplicationLevel | null; type: SkillType }): ApplicationLevel =>
+  s.application ?? (s.type === "demonstrated" ? "independent" : "theoretical");
 
 export const confidenceLevels = ["high", "medium", "low"] as const;
+/** The 0–100 evidence score and its High / Medium / Low band move together. */
+export const confidenceBand = (score: number): Confidence => (score >= 70 ? "high" : score >= 40 ? "medium" : "low");
 export type Confidence = (typeof confidenceLevels)[number];
 
 /**
@@ -37,6 +77,8 @@ export const modelSkillAnalysisSchema = z.object({
       type: z.enum(skillTypes),
       explanation: z.string(),
       confidence: z.enum(confidenceLevels),
+      level: z.enum(skillLevels),
+      application: z.enum(applicationLevels),
       evidence: z.array(z.object({ sourceId: z.string(), quote: z.string() })),
       nextStep: z.string(),
       /** The person didn't name this skill themselves; it was found in what they described. */
@@ -81,6 +123,10 @@ export const skillAnalysisSchema = z.object({
         hidden: z.boolean().default(false),
         transferable: z.boolean().default(false),
         transferableTo: z.string().max(200).nullable().default(null),
+        level: z.enum(skillLevels).default("beginner"),
+        application: z.enum(applicationLevels).nullable().default(null),
+        /** 0–100: how well the evidence supports the classification (quality, specificity, consistency). Worked out by rules. */
+        confidenceScore: z.number().int().min(0).max(100).nullable().default(null),
       }),
     )
     .min(1)
@@ -118,7 +164,7 @@ export const skillDecisionSchema = z.object({
   name: z.string().trim().min(2).max(60).optional(),
   explanation: z.string().trim().min(10).max(500).optional(),
   /** Present for skills the person added themselves. */
-  manual: z.object({ category: z.enum(skillCategories), createdAt: z.string() }).optional(),
+  manual: z.object({ category: categoryField, createdAt: z.string() }).optional(),
 });
 export const skillReviewSchema = z.record(z.string().max(80), skillDecisionSchema);
 export type SkillDecision = z.infer<typeof skillDecisionSchema>;
@@ -184,6 +230,9 @@ export function manualSkills(review: SkillReview) {
       type: "self-reported" as const,
       explanation: d.explanation!,
       confidence: "low" as Confidence,
+      level: "beginner" as SkillLevel,
+      application: "theoretical" as ApplicationLevel,
+      confidenceScore: 15 as number | null,
       evidence: [] as IdentifiedSkill["evidence"],
       nextStep: null,
       hidden: false,

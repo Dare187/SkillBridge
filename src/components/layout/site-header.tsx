@@ -11,7 +11,7 @@ const nav = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-ivory/85 backdrop-blur-md">
+    <header className="print:hidden sticky top-0 z-40 border-b border-line/80 bg-ivory/85 backdrop-blur-md">
       <Container className="flex h-18 items-center justify-between gap-4">
         <Logo />
         <nav aria-label="Main" className="label-caps hidden items-center gap-9 text-espresso-700 md:flex">

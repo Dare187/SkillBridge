@@ -5,7 +5,14 @@
  */
 
 export type Option = { id: string; label: string };
-export type FollowUp = { id: string; prompt: string; kind: "multi" | "single"; options: Option[] };
+export type FollowUp = {
+  id: string;
+  prompt: string;
+  kind: "multi" | "single";
+  options: Option[];
+  /** Ask only when an earlier answer makes it relevant, so people aren't asked things they've already answered. */
+  showIf?: { question: string; anyOf: string[] };
+};
 export type Activity = {
   id: string;
   label: string;
@@ -20,7 +27,7 @@ const o = (...labels: string[]): Option[] =>
   labels.map((label) => ({ id: label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""), label }));
 const yesNo = o("Yes", "No");
 
-export const activities = [
+const baseActivities = [
   {
     id: "selling",
     label: "I sell products or services",
@@ -132,8 +139,37 @@ export const activities = [
   },
 ] as const satisfies readonly Activity[];
 
-export type ActivityId = (typeof activities)[number]["id"];
-export const activityIds = activities.map((a) => a.id) as [ActivityId, ...ActivityId[]];
+export type ActivityId = (typeof baseActivities)[number]["id"];
+
+export const HOW_LEARNED = "i-ve-learned-about-it-not-done-it-yet";
+const did = ["on-my-own", "with-help-or-guidance"];
+
+/**
+ * Questions that separate knowing about something from doing it: how they did it, how often, and what came of it.
+ * "How often" and "result" are only asked once they say they've actually done it.
+ */
+function evidenceFollowUps(id: string): FollowUp[] {
+  return [
+    { id: `${id}.how`, prompt: "How did you do it?", kind: "single", options: o("On my own", "With help or guidance", "I've learned about it, not done it yet") },
+    { id: `${id}.often`, prompt: "How many times have you done it?", kind: "single", options: o("Once", "A few times", "Many times, in different situations"), showIf: { question: `${id}.how`, anyOf: did } },
+    { id: `${id}.result`, prompt: "Can you point to a result?", kind: "single", options: o("Yes, something I can show or describe", "Not yet"), showIf: { question: `${id}.how`, anyOf: did } },
+  ];
+}
+
+export const activities: readonly (Activity & { id: ActivityId })[] = (baseActivities as readonly (Activity & { id: ActivityId })[]).map((a) =>
+  a.id === "other"
+    ? a
+    : {
+        ...a,
+        followUps: [...a.followUps, ...evidenceFollowUps(a.id)],
+        notePrompt: a.notePrompt ?? "Optional: one example — what you did, how you did it, and what came of it",
+      },
+);
+
+/** Whether a follow-up should be asked, given the answers so far. */
+export const followUpShown = (q: FollowUp, answers: Record<string, string[]>) =>
+  !q.showIf || (answers[q.showIf.question] ?? []).some((a) => q.showIf!.anyOf.includes(a));
+export const activityIds = baseActivities.map((a) => a.id) as [ActivityId, ...ActivityId[]];
 
 export const followUpIndex: Map<string, { activity: Activity; question: FollowUp }> = new Map(
   (activities as readonly Activity[]).flatMap((activity) => activity.followUps.map((question) => [question.id, { activity, question }] as const)),

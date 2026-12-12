@@ -9,7 +9,7 @@ import { buildDemoInsights } from "@/lib/insights/demo";
 import { buildInsightsUserMessage, INSIGHTS_SYSTEM_PROMPT } from "@/lib/insights/prompt";
 import { modelInsightsSchema, type InsightsInput, type ModelInsights, type StoredInsights } from "@/lib/insights/schema";
 import { validateInsights, type ValidatedInsights } from "@/lib/insights/validate";
-import { profileSkills } from "@/lib/skills/schema";
+import { applicationOf, profileSkills } from "@/lib/skills/schema";
 import { profileView } from "./profile-view";
 import { latestSkillAnalysis, skillReview } from "./skills-service";
 
@@ -30,6 +30,8 @@ export async function insightsInput(row: ProfileRow): Promise<{ input: InsightsI
     confirmed: s.confirmed,
     addedByYou: s.addedByYou,
     explanation: s.explanation,
+    level: s.level,
+    application: applicationOf(s),
   }));
 
   const missing: InsightsReadiness["missing"] = [];

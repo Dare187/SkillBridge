@@ -13,10 +13,16 @@ const path: CareerPath = {
   whyFit: "You already help in your mother's shop.",
   styleFit: "You like working with people.",
   matchedSkills: [{ skillId: "customer-service", how: "Core of the job." }],
-  gaps: [{ name: "Basic digital skills", importance: "essential", why: "Shops use phones and spreadsheets.", howToBuild: "Take a free spreadsheet course." }],
+  gaps: [{ name: "Basic digital skills", importance: "essential", type: "technical", why: "Shops use phones and spreadsheets.", howToBuild: "Take a free spreadsheet course." }],
   entryRoutes: ["Apply for entry-level roles in shops."],
   readiness: "strong-start",
   matchesInterest: false,
+  responsibilities: [],
+  industries: [],
+  difficulty: null,
+  opportunities: null,
+  suitability: null,
+  future: null,
 };
 const input = (over: Partial<ProjectsInput> = {}): ProjectsInput => ({ path, haveSkills: ["Customer service", "Record keeping"], ageBand: "18-24", ...over });
 

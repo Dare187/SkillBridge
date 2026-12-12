@@ -23,7 +23,7 @@ export const journeySteps = [
   {
     slug: "careers",
     title: "Discover career paths",
-    summary: "Two or three paths that fit your skills and preferences, plus the gaps to close.",
+    summary: "Three paths that fit your skills and preferences, with a suitability score, the gaps to close and how AI is changing the work.",
   },
   {
     slug: "roadmap",

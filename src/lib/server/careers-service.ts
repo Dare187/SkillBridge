@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { and, count, desc, eq, gte } from "drizzle-orm";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { getDb, schema } from "@/lib/db";
@@ -9,6 +9,7 @@ import { buildDemoCareers } from "@/lib/careers/demo";
 import { buildCareersUserMessage, CAREERS_SYSTEM_PROMPT } from "@/lib/careers/prompt";
 import { modelCareersSchema, type CareersInput, type ModelCareers, type StoredCareers } from "@/lib/careers/schema";
 import { validateCareers, type ValidatedCareers } from "@/lib/careers/validate";
+import { profileView } from "./profile-view";
 import { insightsHash, insightsInput, latestInsights, type InsightsReadiness } from "./insights-service";
 
 const KIND = "careers";
@@ -18,11 +19,12 @@ const DAILY_LIMIT = Number(process.env.SKILLBRIDGE_DAILY_ANALYSIS_LIMIT ?? 10);
 export async function careersInput(row: ProfileRow): Promise<{ input: CareersInput | null; readiness: InsightsReadiness }> {
   const { input, readiness } = await insightsInput(row);
   if (!input) return { input: null, readiness };
-  const insights = await latestInsights(row.id);
-  return { input: { ...input, directions: insights?.insights.directions.map((d) => d.name) ?? [] }, readiness };
+  const [insights, view] = await Promise.all([latestInsights(row.id), profileView(row)]);
+  const education = view.experience.education.map(({ title, organisation, period, description }) => ({ title, organisation, period, description: description.slice(0, 400) }));
+  return { input: { ...input, directions: insights?.insights.directions.map((d) => d.name) ?? [], education }, readiness };
 }
 
-export const careersHash = (input: CareersInput) => insightsHash(input);
+export const careersHash = (input: CareersInput) => `${insightsHash(input)}:${createHash("sha256").update(JSON.stringify(input.education ?? [])).digest("hex").slice(0, 8)}`;
 
 export async function latestCareers(profileId: string): Promise<StoredCareers | null> {
   const [row] = await (await getDb())
@@ -110,7 +112,7 @@ export async function runCareers(row: ProfileRow, { force = false }: { force?: b
     inputHash: hash,
     createdAt: new Date().toISOString(),
     removedClaims: validated.removedClaims,
-    skills: input.skills.map(({ id, name, type, confirmed }) => ({ id, name, type, confirmed })),
+    skills: input.skills.map(({ id, name, type, confirmed, application }) => ({ id, name, type, confirmed, application })),
   };
   await (await getDb())
     .insert(schema.analyses)

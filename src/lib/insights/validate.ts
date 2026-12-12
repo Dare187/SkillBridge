@@ -1,3 +1,4 @@
+import { validateTraits } from "@/lib/traits/validate";
 import { directionId, insightsSchema, type Insights, type InsightsInput, type ModelInsights, type StyleKey } from "./schema";
 
 /**
@@ -92,6 +93,9 @@ export function validateInsights(raw: ModelInsights, input: InsightsInput): Vali
     summary = "Here is how your skills and the way you like to work fit together, with some directions worth exploring.";
   }
 
-  const parsed = insightsSchema.safeParse({ summary, strengths, workStyle, directions });
+  const traits = raw.traitProfile ? validateTraits(raw.traitProfile, input) : null;
+  removed += traits?.removed ?? 0;
+
+  const parsed = insightsSchema.safeParse({ summary, strengths, workStyle, directions, traitProfile: traits?.profile ?? null });
   return parsed.success ? { insights: parsed.data, removedClaims: removed } : null;
 }

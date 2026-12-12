@@ -6,9 +6,9 @@ import { validateInsights } from "./validate";
 
 const input = (over: Partial<InsightsInput> = {}): InsightsInput => ({
   skills: [
-    { id: "customer-service", name: "Customer service", category: "Interpersonal", type: "demonstrated", confirmed: true, addedByYou: false, explanation: "You served customers daily." },
-    { id: "sales-and-cash-handling", name: "Sales and cash handling", category: "Business and commercial", type: "self-reported", confirmed: false, addedByYou: false, explanation: "You said you sell products." },
-    { id: "negotiation", name: "Negotiation", category: "Business and commercial", type: "inferred", confirmed: false, addedByYou: false, explanation: "Likely within reach." },
+    { id: "customer-service", name: "Customer service", category: "Communication and interpersonal", type: "demonstrated", confirmed: true, addedByYou: false, explanation: "You served customers daily." },
+    { id: "sales-and-cash-handling", name: "Sales and cash handling", category: "Commercial and entrepreneurial", type: "self-reported", confirmed: false, addedByYou: false, explanation: "You said you sell products." },
+    { id: "negotiation", name: "Negotiation", category: "Commercial and entrepreneurial", type: "inferred", confirmed: false, addedByYou: false, explanation: "Likely within reach." },
   ],
   preferences: {
     dimensions: [
@@ -38,6 +38,7 @@ const direction = (over: Partial<ModelInsights["directions"][number]> = {}): Mod
 });
 
 const raw = (over: Partial<ModelInsights> = {}): ModelInsights => ({
+  traitProfile: { traits: [], personalitySummary: "A practical person who works well with customers.", motivations: [], developmentAreas: [] },
   summary: "You work well with customers and have started selling, and you like owning your own work.",
   strengths: [{ title: "Serving customers", explanation: "You deal with customers every day.", skillIds: ["customer-service"] }],
   workStyle: [{ key: "independence", insight: "You may enjoy owning a piece of work from start to finish." }],
@@ -122,7 +123,7 @@ describe("demo insights", () => {
     );
     const alone = buildDemoInsights(solo);
     // Only directions the person's skills support, whatever the preferences.
-    const backed = ["Customer support", "Community and social programmes", "Sales and business development", "Running a small business"];
+    const backed = ["Customer support", "Community and social programmes", "Sales and business development", "Running a small business", "Teaching and training", "Communications and PR"];
     for (const d of [...alone.directions, ...people.directions]) expect(backed).toContain(d.name);
     expect(alone.directions[0].name).toBe("Running a small business");
     for (const d of [...alone.directions, ...people.directions]) expect(d.skillIds).not.toContain("negotiation");

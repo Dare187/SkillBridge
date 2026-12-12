@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, Sprout } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
-import { readinessInfo, type StoredCareers } from "@/lib/careers/schema";
+import { gapTypeLabels, readinessInfo, type StoredCareers } from "@/lib/careers/schema";
+import { applicationInfo, applicationOf, type ApplicationLevel } from "@/lib/skills/schema";
+import { CareerDetails, DifficultyBadge, SuitabilityScore } from "./career-details";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,6 +27,27 @@ const progressMessages = [
 
 const typeLabel = { demonstrated: "Demonstrated", "self-reported": "Self-reported", inferred: "AI-inferred" } as const;
 const readinessTone = { "strong-start": "sage", "some-groundwork": "gold", "bigger-step": "neutral" } as const;
+
+/** Understood, practised, done on your own, and still to build: kept apart so theory is never shown as proven ability. */
+function SkillBreakdown({ applications, toBuild }: { applications: ApplicationLevel[]; toBuild: number }) {
+  const count = (...levels: ApplicationLevel[]) => applications.filter((a) => levels.includes(a)).length;
+  const rows = [
+    { label: "Done on your own", n: count("independent", "repeated") },
+    { label: "Practised with help", n: count("assisted") },
+    { label: "Understood, not yet practised", n: count("theoretical") },
+    { label: "Still to build", n: toBuild },
+  ];
+  return (
+    <dl data-testid="skill-breakdown" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {rows.map((r) => (
+        <div key={r.label} className="rounded-[var(--radius-control)] bg-ivory px-3 py-2">
+          <dt className="text-xs text-muted">{r.label}</dt>
+          <dd className="font-display text-2xl text-espresso">{r.n}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function CareersView() {
   const [data, setData] = useState<CareersResponse | null>(null);
@@ -123,7 +146,7 @@ export function CareersView() {
           <p className="label-caps text-muted">Ready when you are</p>
           <p className="mt-4 font-display text-4xl leading-tight">Let&rsquo;s find your career paths.</p>
           <p className="mt-4 text-sm leading-relaxed text-espresso-700">
-            We&rsquo;ll suggest two or three realistic roles that use the skills you already have, show the skills to
+            We&rsquo;ll suggest three realistic roles (fewer if your evidence only supports fewer) that use the skills you already have, with a suitability score, the skills to
             build for each, and ways in that suit your age.
           </p>
           <Button size="lg" className="mt-8" onClick={() => run(false)}>
@@ -180,9 +203,13 @@ export function CareersView() {
                     <Badge tone={readinessTone[p.readiness]} title={readinessInfo[p.readiness].detail}>
                       {readinessInfo[p.readiness].label}
                     </Badge>
+                    <DifficultyBadge path={p} />
                   </div>
                 </div>
-                <p className="mt-4 max-w-3xl leading-relaxed text-espresso-700">{p.summary}</p>
+                <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
+                  <p className="max-w-3xl leading-relaxed text-espresso-700">{p.summary}</p>
+                  <SuitabilityScore path={p} />
+                </div>
 
                 <div className="mt-8 grid gap-8 lg:grid-cols-2">
                   <section aria-label="Skills you already have">
@@ -190,8 +217,18 @@ export function CareersView() {
                       <CircleCheck className="size-4" aria-hidden /> Skills you already have
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-espresso-700">{p.whyFit}</p>
+                    <SkillBreakdown
+                      applications={p.matchedSkills.map((m) => skillById.get(m.skillId)).filter((s) => !!s).map((s) => applicationOf(s!))}
+                      toBuild={p.gaps.length}
+                    />
                     <ul className="mt-4 space-y-3">
-                      {p.matchedSkills.map((m) => {
+                      {[...p.matchedSkills]
+                        .sort((a, b) => {
+                          const x = skillById.get(a.skillId);
+                          const y = skillById.get(b.skillId);
+                          return (y ? applicationInfo[applicationOf(y)].n : 0) - (x ? applicationInfo[applicationOf(x)].n : 0);
+                        })
+                        .map((m) => {
                         const s = skillById.get(m.skillId);
                         if (!s) return null;
                         return (
@@ -202,6 +239,7 @@ export function CareersView() {
                                 {typeLabel[s.type]}
                                 {s.confirmed ? ", confirmed" : ""}
                               </Badge>
+                              <span className="text-xs font-normal text-muted">{applicationInfo[applicationOf(s)].short}</span>
                             </p>
                             <p className="mt-1 text-sm text-muted">{m.how}</p>
                           </li>
@@ -223,6 +261,7 @@ export function CareersView() {
                               <Badge tone={g.importance === "essential" ? "terracotta" : "neutral"}>
                                 {g.importance === "essential" ? "Needed to start" : "Helpful later"}
                               </Badge>
+                              <span className="text-xs font-normal text-muted">{gapTypeLabels[g.type]}</span>
                             </p>
                             <p className="mt-1 text-sm text-muted">{g.why}</p>
                             <p className="mt-2 text-sm text-espresso-700">
@@ -252,6 +291,7 @@ export function CareersView() {
                     </ul>
                   </div>
                 </div>
+                <CareerDetails path={p} />
               </Card>
             </li>
           );
@@ -268,6 +308,9 @@ export function CareersView() {
         <div className="flex flex-wrap gap-3">
           <ButtonLink href="/insights" variant="secondary">
             My combined profile
+          </ButtonLink>
+          <ButtonLink href="/report" variant="secondary">
+            Full career report
           </ButtonLink>
           <Button variant="secondary" onClick={() => run(true)}>
             Run again
