@@ -15,5 +15,8 @@ export const MONEY = /(₦|\bNGN\b|\$\d|£\d|€\d|\bnaira\b|\bsalar(?:y|ies) (?
 /** Routes that aren't open to under-16s. */
 export const ADULT_ROUTE = /\b(full[- ]time|apply for (?:a |an )?(?:job|role|position)|internships?|graduate (?:scheme|programme)|entry[- ]level (?:job|role)s?|job applications?)\b/i;
 
+/** Promises and doom claims about careers: no guarantees, no "obsolete" (career engine rules). */
+export const OVERCLAIM = /\b(obsolete|will (?:disappear|vanish|be replaced|be automated away|no longer exist)|replaced (?:entirely|completely) by ai|guarantee\w*|job security|definitely get (?:a|the) job|become an expert|expert in (?:just )?90 days)\b/i;
+
 export const cleanText = (t: string) => t.replace(/\s+/g, " ").trim();
 export const flaggedText = (t: string) => CAPABILITY_JUDGEMENT.test(t) || ENGAGEMENT.test(t) || MONEY.test(t);

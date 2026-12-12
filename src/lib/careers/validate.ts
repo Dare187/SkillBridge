@@ -1,12 +1,11 @@
 import { isMinor } from "@/lib/about/schema";
 import { skillId } from "@/lib/skills/schema";
-import { ADULT_ROUTE, cleanText, flaggedText } from "@/lib/guards";
+import { ADULT_ROUTE, cleanText, flaggedText, OVERCLAIM } from "@/lib/guards";
 import { careersSchema, difficultyLevels, type Careers, type CareersInput, type Difficulty, type ModelCareers, type Readiness } from "./schema";
 import { computeSuitability } from "./suitability";
 
 const clean = cleanText;
 /** Doom or guarantee claims about the future of work are unsupported, so they are removed. */
-const OVERCLAIM = /\b(obsolete|will (?:disappear|vanish|be replaced|be automated away|no longer exist)|replaced (?:entirely|completely) by ai|guarantee\w*|job security|definitely get (?:a|the) job)\b/i;
 const flagged = (t: string) => flaggedText(t) || OVERCLAIM.test(t);
 
 const baseDifficulty: Record<Readiness, Difficulty> = { "strong-start": "low", "some-groundwork": "moderate", "bigger-step": "high" };

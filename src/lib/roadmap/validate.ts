@@ -1,4 +1,6 @@
-import { ADULT_ROUTE, cleanText as clean, flaggedText as flagged } from "@/lib/guards";
+import { ADULT_ROUTE, cleanText as clean, flaggedText, OVERCLAIM } from "@/lib/guards";
+
+const flagged = (t: string) => flaggedText(t) || OVERCLAIM.test(t);
 import { skillResolver } from "@/lib/skill-match";
 import { phaseIds, phaseInfo, roadmapSchema, type ModelRoadmap, type Roadmap, type RoadmapInput } from "./schema";
 

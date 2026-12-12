@@ -155,3 +155,11 @@ describe("allProgressSchema", () => {
     expect(allProgressSchema.safeParse(null).success).toBe(false);
   });
 });
+
+describe("success indicators", () => {
+  it("drops promises such as guaranteed jobs", () => {
+    const build = { ...phase("build", [5, 6]), successIndicators: ["Two people have used your project", "Guaranteed job offer after this"] };
+    const out = validateRoadmap(raw({ phases: [phase("learn", [1, 2]), build, phase("ready", [9, 10])] }), input())!;
+    expect(out.roadmap.phases[1].successIndicators).toEqual(["Two people have used your project"]);
+  });
+});
