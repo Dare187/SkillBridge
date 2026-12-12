@@ -20,6 +20,7 @@ import {
 } from "@/lib/skills/schema";
 import { collectSources, type DiscoveryInput, type EvidenceSource } from "@/lib/skills/sources";
 import { validateSkillAnalysis } from "@/lib/skills/validate";
+import { connectionEvidence, stripAccountEvidence } from "./connections";
 import { profileView } from "./profile-view";
 import { listUploadRows } from "./uploads";
 
@@ -47,6 +48,8 @@ export function discoveryInput(row: ProfileRow): DiscoveryInput & { imageFiles: 
     activities: view.activities,
     links: sharing ? view.links : [],
     ageBand: view.about.ageBand,
+    // Connected accounts count as shared evidence too, so the same guardian rule applies.
+    accounts: sharing ? connectionEvidence(row.id) : [],
     documents,
     images: imageFiles.map(({ id, name }) => ({ id, name })),
     imageFiles,
@@ -62,11 +65,14 @@ export function inputHash(input: DiscoveryInput): string {
     links: input.links.map((l) => l.url).sort(),
     documents: input.documents.map((d) => d.id).sort(),
     images: input.images.map((i) => i.id).sort(),
+    accounts: input.accounts.map((a) => ({ platform: a.platform, items: a.data.items.map((i) => i.text), bio: a.data.profile.bio })),
   };
   return createHash("sha256").update(JSON.stringify(key)).digest("hex").slice(0, 32);
 }
 
 export function latestSkillAnalysis(profileId: string): StoredSkillAnalysis | null {
+  // YouTube data may be kept for at most 30 days, including quotes from it inside saved analyses.
+  stripAccountEvidence(profileId, "youtube", new Date(Date.now() - 30 * 86_400_000).toISOString());
   const row = getDb()
     .select()
     .from(schema.analyses)
@@ -76,7 +82,7 @@ export function latestSkillAnalysis(profileId: string): StoredSkillAnalysis | nu
     .get();
   const data = row?.data as StoredSkillAnalysis | undefined;
   // Analyses from before Screen 3 used a different shape; treat them as missing so a fresh one is made.
-  return data?.version === 2 ? data : null;
+  return data?.version === 3 ? data : null;
 }
 
 export function skillReview(row: ProfileRow): SkillReview {
@@ -182,7 +188,7 @@ export async function runSkillAnalysis(row: ProfileRow, { force = false }: { for
   }
 
   const stored: StoredSkillAnalysis = {
-    version: 2,
+    version: 3,
     analysis: validated.analysis,
     mode,
     inputHash: hash,

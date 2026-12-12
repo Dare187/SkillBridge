@@ -23,6 +23,24 @@ const sources = collectSources({
   links: [{ id: "l1", type: "github", url: "https://github.com/ada" }],
   documents: [{ id: "d1", kind: "cv", name: "cv.pdf", text: "Volunteer secretary, Youth Fellowship. Wrote minutes for weekly meetings." }],
   images: [{ id: "i1", name: "flyer.png" }],
+  accounts: [
+    {
+      platform: "github",
+      data: {
+        profile: { displayName: "Ada", url: "https://github.com/ada", bio: "I love building things" },
+        items: [
+          {
+            id: "repo:ada/shop",
+            kind: "repository",
+            title: "shop",
+            url: "https://github.com/ada/shop",
+            text: 'Repository "shop".\nDescription: Online store for my hair business\nLanguages: TypeScript, CSS.\nCommits by this person: 42.',
+          },
+        ],
+        notes: [],
+      },
+    },
+  ],
 });
 
 type RawSkill = ModelSkillAnalysis["skills"][number];
@@ -33,6 +51,7 @@ const skill = (over: Partial<RawSkill>): RawSkill => ({
   explanation: "You served customers at the stall every day.",
   confidence: "medium",
   evidence: [{ sourceId: "entry:e1", quote: "served customers" }],
+  nextStep: "Ask a regular customer for a short written reference.",
   ...over,
 });
 const raw = (skills: RawSkill[], moreInfoRequests: string[] = []): ModelSkillAnalysis => ({ summary: "You have strong selling experience.", skills, moreInfoRequests });
@@ -40,7 +59,9 @@ const raw = (skills: RawSkill[], moreInfoRequests: string[] = []): ModelSkillAna
 describe("evidence sources", () => {
   it("collects every kind of source and never career interests", () => {
     const kinds = sources.map((s) => s.kind);
-    expect(new Set(kinds)).toEqual(new Set(["activity", "answer", "entry", "document", "image", "link"]));
+    expect(new Set(kinds)).toEqual(new Set(["activity", "answer", "entry", "document", "image", "link", "account"]));
+    expect(sources.find((s) => s.id === "account:github:repo:ada/shop")).toMatchObject({ concrete: true, label: "GitHub repository: shop (connected)" });
+    expect(sources.find((s) => s.id === "account:github:profile")).toMatchObject({ concrete: false });
     expect(sources.some((s) => s.text.includes("Entrepreneurship"))).toBe(false);
     expect(sources.find((s) => s.id === "answer:selling.channels")?.text).toBe("How do you usually sell? WhatsApp, Instagram.");
   });
@@ -93,10 +114,10 @@ describe("validateSkillAnalysis", () => {
 
   it("keeps potential skills at low confidence", () => {
     const r = validateSkillAnalysis(
-      raw([skill({ name: "Graphic design", type: "potential", confidence: "medium", evidence: [{ sourceId: "answer:design.tools", quote: "Canva" }] })]),
+      raw([skill({ name: "Graphic design", type: "inferred", confidence: "medium", evidence: [{ sourceId: "answer:design.tools", quote: "Canva" }] })]),
       sources,
     )!;
-    expect(r.analysis.skills[0]).toMatchObject({ type: "potential", confidence: "low" });
+    expect(r.analysis.skills[0]).toMatchObject({ type: "inferred", confidence: "low" });
   });
 
   it("needs two different sources for high confidence", () => {
@@ -129,19 +150,45 @@ describe("validateSkillAnalysis", () => {
   it("orders demonstrated before self-reported before potential, and merges duplicates", () => {
     const r = validateSkillAnalysis(
       raw([
-        skill({ name: "Graphic design", type: "potential", evidence: [{ sourceId: "answer:design.tools", quote: "Canva" }] }),
+        skill({ name: "Graphic design", type: "inferred", evidence: [{ sourceId: "answer:design.tools", quote: "Canva" }] }),
         skill({ name: "Sales", type: "self-reported", evidence: [{ sourceId: "activity:selling", quote: "I sell products" }] }),
         skill({}),
         skill({ name: "customer service" }),
       ]),
       sources,
     )!;
-    expect(r.analysis.skills.map((s) => s.type)).toEqual(["demonstrated", "self-reported", "potential"]);
+    expect(r.analysis.skills.map((s) => s.type)).toEqual(["demonstrated", "self-reported", "inferred"]);
   });
 
   it("keeps up to three follow-up questions", () => {
     const r = validateSkillAnalysis(raw([skill({})], ["What did you design?", "x", "Who were your customers?", "Q3 long enough?", "Q4 dropped?"]), sources)!;
     expect(r.analysis.moreInfoRequests).toEqual(["What did you design?", "Who were your customers?", "Q3 long enough?"]);
+  });
+});
+
+describe("connected-account evidence", () => {
+  it("counts a repository as demonstrated and lets one source support several skills", () => {
+    const r = validateSkillAnalysis(
+      raw([
+        skill({ name: "TypeScript", category: "Technical and digital", evidence: [{ sourceId: "account:github:repo:ada/shop", quote: "Languages: TypeScript, CSS" }] }),
+        skill({ name: "E-commerce", category: "Business and commercial", evidence: [{ sourceId: "account:github:repo:ada/shop", quote: "Online store for my hair business" }] }),
+      ]),
+      sources,
+    )!;
+    expect(r.analysis.skills.map((s) => [s.name, s.type, s.evidence[0].kind])).toEqual([
+      ["TypeScript", "demonstrated", "account"],
+      ["E-commerce", "demonstrated", "account"],
+    ]);
+    expect(r.analysis.skills[0].nextStep).toBe("Ask a regular customer for a short written reference.");
+  });
+
+  it("treats a profile bio as self-reported", () => {
+    const r = validateSkillAnalysis(raw([skill({ name: "Making", evidence: [{ sourceId: "account:github:profile", quote: "I love building things" }] })]), sources)!;
+    expect(r.analysis.skills[0].type).toBe("self-reported");
+  });
+
+  it("drops a quote that isn't in the imported data", () => {
+    expect(validateSkillAnalysis(raw([skill({ evidence: [{ sourceId: "account:github:repo:ada/shop", quote: "500 stars and 2,000 followers" }] })]), sources)).toBeNull();
   });
 });
 
@@ -155,6 +202,13 @@ describe("demo analysis", () => {
 });
 
 describe("profileSkills", () => {
+  it("includes skills the person added themselves, as confirmed and self-reported", () => {
+    const out = profileSkills(null, {
+      "manual:baking": { status: "confirmed", name: "Baking", explanation: "I bake cakes for birthdays.", manual: { category: "Creative", createdAt: "2026-12-12" } },
+    });
+    expect(out).toEqual([expect.objectContaining({ name: "Baking", type: "self-reported", confirmed: true, addedByYou: true, evidence: [] })]);
+  });
+
   it("applies the person's decisions", () => {
     const { analysis } = validateSkillAnalysis(
       raw([skill({}), skill({ name: "Sales", type: "self-reported", evidence: [{ sourceId: "activity:selling", quote: "I sell products" }] })]),

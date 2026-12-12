@@ -17,6 +17,8 @@ const rules: Array<{ name: string; category: ModelSkillAnalysis["skills"][number
   { name: "Research and analysis", category: "Analytical and problem-solving", pattern: /\b(research\w*|analy[sz]\w*|data|survey\w*|investigat\w*)\b/i, explanation: "You've gathered and made sense of information, a foundation for analytical roles." },
   { name: "Creative content production", category: "Creative", pattern: /\b(design\w*|edit\w*|video|draw\w*|photo\w*|content|graphics?)\b/i, explanation: "You've created content or designs, showing creative and production skills." },
   { name: "Technical troubleshooting", category: "Technical and digital", pattern: /\b(fix\w*|repair\w*|install\w*|code|coding|website|software|phones?|computers?)\b/i, explanation: "You've solved technical problems, a skill valued in support and technical roles." },
+  { name: "Software development", category: "Technical and digital", pattern: /\b(repository|javascript|typescript|python|react|html|css|java|commits?)\b/i, explanation: "You've built software projects, which is the core of developer roles." },
+  { name: "Video production", category: "Creative", pattern: /\b(video|vlog|tutorial|episode|youtube)\b/i, explanation: "You've made videos, which builds planning, filming and editing skills." },
   { name: "Social media marketing", category: "Creative", pattern: /\b(instagram|tiktok|facebook|social media|posts?|followers|ads)\b/i, explanation: "You've worked with social media pages, the core of digital marketing roles." },
   { name: "Community service", category: "Interpersonal", pattern: /\b(volunteer\w*|charity|ngo|church|mosque|community)\b/i, explanation: "You've given time to your community, which shows reliability and teamwork." },
   { name: "Written and spoken communication", category: "Communication", pattern: /\b(writ\w*|wrote|debat\w*|present\w*|speak\w*|announce\w*)\b/i, explanation: "You've communicated to an audience, which most roles rely on." },
@@ -32,6 +34,10 @@ function sentenceContaining(text: string, pattern: RegExp): string | null {
 
 export function buildDemoAnalysis(sources: EvidenceSource[]): ModelSkillAnalysis {
   const textual = sources.filter((s) => s.kind !== "image" && s.kind !== "link");
+  const nextStep = (demonstrated: boolean) =>
+    demonstrated
+      ? "Add a short story or file showing a result you're proud of, so others can see this skill clearly."
+      : "Do one small piece of work that shows this skill and upload it as proof.";
   const skills: ModelSkillAnalysis["skills"] = [];
 
   for (const rule of rules) {
@@ -49,6 +55,7 @@ export function buildDemoAnalysis(sources: EvidenceSource[]): ModelSkillAnalysis
       explanation: rule.explanation,
       confidence: evidence.length >= 2 ? "high" : "medium",
       evidence: evidence.map(({ sourceId, quote }) => ({ sourceId, quote })),
+      nextStep: nextStep(demonstrated),
     });
   }
 

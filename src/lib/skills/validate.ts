@@ -28,7 +28,7 @@ const cap = (c: Confidence, max: Confidence): Confidence => (rank[c] > rank[max]
  * - every piece of evidence must cite a real source and, for text sources, quote words that are actually in it
  * - skills without valid evidence are removed (we never show unsupported claims)
  * - "demonstrated" needs concrete evidence (a story, document or screenshot); otherwise it becomes "self-reported"
- * - confidence follows the evidence: self-reported skills are at most "medium", potential skills "low",
+ * - confidence follows the evidence: self-reported skills are at most "medium", inferred skills "low",
  *   and "high" needs at least two separate pieces of evidence
  * - duplicates are merged by name
  * Returns null if nothing trustworthy remains.
@@ -63,7 +63,7 @@ export function validateSkillAnalysis(
         removed++;
         continue;
       }
-      if (evidence.length < 3 && !used.has(`${source.id}|${normalise(quote)}`)) {
+      if (evidence.length < 4 && !used.has(`${source.id}|${normalise(quote)}`)) {
         used.add(`${source.id}|${normalise(quote)}`);
         evidence.push({ sourceId: source.id, kind: source.kind, label: source.label, quote });
       }
@@ -80,14 +80,24 @@ export function validateSkillAnalysis(
 
     let confidence = skill.confidence;
     if (type === "self-reported") confidence = cap(confidence, "medium");
-    if (type === "potential") confidence = "low";
+    if (type === "inferred") confidence = "low";
     if (confidence === "high" && new Set(evidence.map((e) => e.sourceId)).size < 2) confidence = "medium";
 
     seen.add(id);
-    skills.push({ id, name, category: skill.category, type, explanation: skill.explanation.trim().slice(0, 500), confidence, evidence });
+    const nextStep = skill.nextStep.trim();
+    skills.push({
+      id,
+      name,
+      category: skill.category,
+      type,
+      explanation: skill.explanation.trim().slice(0, 500),
+      confidence,
+      evidence,
+      nextStep: nextStep.length >= 5 ? nextStep.slice(0, 240) : null,
+    });
   }
 
-  const order: Record<SkillType, number> = { demonstrated: 0, "self-reported": 1, potential: 2 };
+  const order: Record<SkillType, number> = { demonstrated: 0, "self-reported": 1, inferred: 2 };
   skills.sort((a, b) => order[a.type] - order[b.type] || rank[b.confidence] - rank[a.confidence]);
 
   const moreInfoRequests = raw.moreInfoRequests

@@ -1,18 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, Image as ImageIcon, Link2, Loader, Lock, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { FileText, Image as ImageIcon, Link2, Loader, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { canShareEvidence, isMinor, type About } from "@/lib/about/schema";
 import { formatBytes, uploadRules, type UploadKind } from "@/lib/connect/files";
-import { linkTypes, MAX_LINKS, socialPlatforms, validatePublicLink, type LinkType, type PublicLink } from "@/lib/connect/links";
+import { linkTypes, MAX_LINKS, validatePublicLink, type LinkType, type PublicLink } from "@/lib/connect/links";
+import type { PlatformId } from "@/lib/integrations/types";
 import type { UploadView } from "@/lib/server/uploads";
 import { api, ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { LoadingState } from "@/components/ui/status";
+import { AccountsCard } from "./accounts-card";
 
 type Pending = { key: string; kind: UploadKind; name: string; progress: number; error?: string };
 
@@ -304,13 +305,15 @@ function UploadCard({
   );
 }
 
-const socialPlaceholders: Record<string, string> = {
-  linkedin: "https://www.linkedin.com/in/your-name",
-  instagram: "https://www.instagram.com/your-page",
-  tiktok: "https://www.tiktok.com/@your-name",
-  facebook: "https://www.facebook.com/your-page",
-  github: "https://github.com/your-username",
-  youtube: "https://www.youtube.com/@your-channel",
+/** Where an account can't be connected, the person can add a public link of the right type instead. */
+const linkFallbacks: Record<PlatformId, { linkType: LinkType; placeholder: string }> = {
+  linkedin: { linkType: "linkedin", placeholder: "https://www.linkedin.com/in/your-name" },
+  instagram: { linkType: "other", placeholder: "https://www.instagram.com/your-page" },
+  tiktok: { linkType: "other", placeholder: "https://www.tiktok.com/@your-name" },
+  facebook: { linkType: "other", placeholder: "https://www.facebook.com/your-page" },
+  github: { linkType: "github", placeholder: "https://github.com/your-username" },
+  youtube: { linkType: "other", placeholder: "https://www.youtube.com/@your-channel" },
+  behance: { linkType: "behance", placeholder: "https://www.behance.net/your-name" },
 };
 
 function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links: PublicLink[]) => void }) {
@@ -344,9 +347,10 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
     if (await save([...links, { id: crypto.randomUUID(), type, url: result.url }])) setUrl("");
   }
 
-  function preferLink(platform: (typeof socialPlatforms)[number]) {
+  function preferLink(id: PlatformId) {
+    const platform = linkFallbacks[id];
     setType(platform.linkType);
-    setPlaceholder(socialPlaceholders[platform.id]);
+    setPlaceholder(platform.placeholder);
     setError(null);
     urlInput.current?.focus();
   }
@@ -438,43 +442,7 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
         ) : null}
       </Card>
 
-      <Card className="p-5 sm:p-7">
-        <div className="flex items-start gap-4">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sand text-terracotta-700">
-            <Lock className="size-5" strokeWidth={1.6} aria-hidden />
-          </span>
-          <div>
-            <h3 className="text-lg">Connect social media accounts</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted">
-              Direct connections will use each platform&rsquo;s official sign-in, and we&rsquo;ll never ask for your
-              password. They aren&rsquo;t available yet, so for now you can add a public profile link instead.
-            </p>
-          </div>
-        </div>
-        <ul className="mt-5 grid gap-2 sm:grid-cols-2">
-          {socialPlatforms.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-paper px-4 py-3">
-              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-beige text-sm font-semibold text-espresso-700">
-                {p.label[0]}
-              </span>
-              <span className="flex-1">
-                <span className="block text-sm font-medium text-espresso">{p.label}</span>
-                <Badge tone="neutral" className="mt-0.5 px-2 py-0.5 text-[0.65rem]">
-                  Coming soon
-                </Badge>
-              </span>
-              <button
-                type="button"
-                className="rounded px-2 py-1.5 text-xs font-semibold text-terracotta-700 hover:bg-terracotta-50"
-                onClick={() => preferLink(p)}
-                aria-label={`Add a public ${p.label} link instead`}
-              >
-                Add link
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <AccountsCard onPreferLink={(id) => preferLink(id)} />
     </>
   );
 }

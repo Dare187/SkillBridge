@@ -51,10 +51,25 @@ AI runs only on the server (`src/lib/ai/client.ts`, `src/lib/server/skills-servi
   by their content, not their name, stored outside the web root with private permissions (`UPLOADS_DIR`,
   default `./data/uploads`), and their text is extracted for the analysis.
 - Public links are validated (correct site, public address, no credentials) and treated as self-reported.
-- Social account connections show "Coming soon": no platform integration is configured, so nothing is ever
-  shown as connected and no passwords are asked for. People can add a public profile link instead.
+- Account connections (`src/lib/integrations/`, one service per platform) use official OAuth only:
+  - **GitHub** (no scopes: public profile and repositories, read-only) and **YouTube** (`youtube.readonly`:
+    channel and video titles/descriptions; view, like and subscriber counts are never requested; data is
+    deleted after 30 days) are built. They stay "Not set up yet" until their credentials, `SKILLBRIDGE_TOKEN_KEY`
+    and `SKILLBRIDGE_BASE_URL` are set (see `.env.example`).
+  - **Instagram, TikTok, Facebook** show "Approval required", **LinkedIn** "Limited" (its open API shares no
+    experience or skills) and **Behance** "Not available". Each offers a link or upload instead.
+  - Security: single-use OAuth state (hashed, bound to the visitor and platform, 10-minute expiry), PKCE,
+    fixed redirect URIs, start via POST only, tokens encrypted with AES-256-GCM and never sent to the browser,
+    refresh where supported, revoke on disconnect, and disconnect deletes imported data, including evidence
+    quotes in saved analyses. Logs never include tokens.
 - Age is collected at onboarding (no minimum age). Under-18s need a parent's or guardian's agreement before
   they can upload files or add links (Nigeria Data Protection Act 2023); this is enforced on the server.
+
+## Hosted demo
+
+The `Dockerfile` builds a production image; `railway.json` deploys it on Railway with a health check at
+`/api/health`. Mount a persistent volume at `/data` (database and uploads live there). Without
+`ANTHROPIC_API_KEY` the AI runs in labelled demo mode.
 
 ## Project structure
 

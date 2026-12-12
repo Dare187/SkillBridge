@@ -62,17 +62,3 @@ export const linkSchema = z
 
 export const linksSchema = z.object({ links: z.array(linkSchema).max(MAX_LINKS, `Add up to ${MAX_LINKS} links`) });
 export type PublicLink = z.output<typeof linkSchema>;
-
-/**
- * Social platforms shown in "Connect social media accounts". None has an official, configured
- * integration yet, so each shows an honest "Coming soon" status and offers a public link instead.
- * Never ask for passwords and never mark an account connected without a real authorised connection.
- */
-export const socialPlatforms = [
-  { id: "linkedin", label: "LinkedIn", linkType: "linkedin" },
-  { id: "instagram", label: "Instagram", linkType: "other" },
-  { id: "tiktok", label: "TikTok", linkType: "other" },
-  { id: "facebook", label: "Facebook", linkType: "other" },
-  { id: "github", label: "GitHub", linkType: "github" },
-  { id: "youtube", label: "YouTube", linkType: "other" },
-] as const satisfies ReadonlyArray<{ id: string; label: string; linkType: LinkType }>;
