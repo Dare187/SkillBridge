@@ -436,6 +436,9 @@ export function RoadmapView() {
           <ButtonLink href="/careers" variant="secondary">
             My career paths
           </ButtonLink>
+          <ButtonLink href="/report" variant="secondary">
+            Full career report
+          </ButtonLink>
           <Button variant="secondary" onClick={() => setChoosing(true)}>
             Change time or remake
           </Button>

@@ -3,7 +3,7 @@ import { Logo } from "./logo";
 
 export function SiteFooter() {
   return (
-    <footer className="bg-espresso-900 py-12 text-sm text-beige">
+    <footer className="print:hidden bg-espresso-900 py-12 text-sm text-beige">
       <Container className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
         <div className="space-y-3">
           <Logo inverse />

@@ -276,6 +276,9 @@ export function CareersView() {
           <ButtonLink href="/insights" variant="secondary">
             My combined profile
           </ButtonLink>
+          <ButtonLink href="/report" variant="secondary">
+            Full career report
+          </ButtonLink>
           <Button variant="secondary" onClick={() => run(true)}>
             Run again
           </Button>
