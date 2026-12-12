@@ -20,6 +20,9 @@ export function quoteAppearsIn(quote: string, text: string): boolean {
   return parts.length > 0 && parts.every((p) => p.length >= 3 && haystack.includes(p));
 }
 
+/** Engagement numbers are never evidence of competence. */
+const ENGAGEMENT = /\b(followers|subscribers|likes|view counts?|github stars|engagement|went viral)\b/i;
+
 const rank: Record<Confidence, number> = { low: 0, medium: 1, high: 2 };
 const cap = (c: Confidence, max: Confidence): Confidence => (rank[c] > rank[max] ? max : c);
 
@@ -94,6 +97,9 @@ export function validateSkillAnalysis(
       confidence,
       evidence,
       nextStep: nextStep.length >= 5 ? nextStep.slice(0, 240) : null,
+      hidden: skill.hidden,
+      transferable: skill.transferable,
+      transferableTo: skill.transferable && skill.transferableTo.trim().length >= 3 ? skill.transferableTo.trim().slice(0, 200) : null,
     });
   }
 
@@ -105,7 +111,36 @@ export function validateSkillAnalysis(
     .filter((q) => q.length >= 5 && q.length <= 200)
     .slice(0, 3);
 
-  const parsed = skillAnalysisSchema.safeParse({ summary: raw.summary.trim().slice(0, 800), skills: skills.slice(0, 15), moreInfoRequests });
+  // Skills to develop must be new skills, never ones we just said they have.
+  const have = new Set(skills.map((s) => s.id));
+  const skillsToDevelop: SkillAnalysis["skillsToDevelop"] = [];
+  for (const g of raw.skillsToDevelop) {
+    const name = g.name.trim();
+    const reason = g.reason.trim();
+    if (name.length < 2 || name.length > 60 || reason.length < 10 || have.has(skillId(name)) || ENGAGEMENT.test(reason)) {
+      removed++;
+      continue;
+    }
+    have.add(skillId(name));
+    skillsToDevelop.push({ name, reason: reason.slice(0, 300) });
+  }
+
+  const careerApplications = raw.careerApplications
+    .map((c) => ({ title: c.title.trim(), explanation: c.explanation.trim() }))
+    .filter((c) => {
+      const ok = c.title.length >= 3 && c.title.length <= 80 && c.explanation.length >= 10 && !ENGAGEMENT.test(c.explanation);
+      if (!ok) removed++;
+      return ok;
+    })
+    .map((c) => ({ ...c, explanation: c.explanation.slice(0, 300) }));
+
+  const parsed = skillAnalysisSchema.safeParse({
+    summary: raw.summary.trim().slice(0, 800),
+    skills: skills.slice(0, 15),
+    moreInfoRequests,
+    skillsToDevelop: skillsToDevelop.slice(0, 4),
+    careerApplications: careerApplications.slice(0, 4),
+  });
   if (!parsed.success) return null;
   return { analysis: parsed.data, removedClaims: removed };
 }

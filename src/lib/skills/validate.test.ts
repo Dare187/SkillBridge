@@ -52,9 +52,12 @@ const skill = (over: Partial<RawSkill>): RawSkill => ({
   confidence: "medium",
   evidence: [{ sourceId: "entry:e1", quote: "served customers" }],
   nextStep: "Ask a regular customer for a short written reference.",
+  hidden: false,
+  transferable: true,
+  transferableTo: "retail, hospitality and customer support",
   ...over,
 });
-const raw = (skills: RawSkill[], moreInfoRequests: string[] = []): ModelSkillAnalysis => ({ summary: "You have strong selling experience.", skills, moreInfoRequests });
+const raw = (skills: RawSkill[], moreInfoRequests: string[] = []): ModelSkillAnalysis => ({ summary: "You have strong selling experience.", skills, moreInfoRequests, skillsToDevelop: [], careerApplications: [] });
 
 describe("evidence sources", () => {
   it("collects every kind of source and never career interests", () => {

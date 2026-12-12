@@ -10,7 +10,7 @@ const rules: Array<{ name: string; category: ModelSkillAnalysis["skills"][number
   { name: "Customer service", category: "Interpersonal", pattern: /\b(customer|client|served|serving|buyer)s?\b/i, explanation: "You've dealt directly with customers, which is central to most front-line and service roles." },
   { name: "Sales and cash handling", category: "Business and commercial", pattern: /\b(sales?|sold|selling|takings|cash|payments?|profit)\b/i, explanation: "You've handled sales and money, showing commercial awareness and trustworthiness." },
   { name: "Inventory management", category: "Organisation and planning", pattern: /\b(stock|inventory|restock\w*|reorder\w*|supplies)\b/i, explanation: "You've kept track of stock and resupply, a core operations and logistics skill." },
-  { name: "Record keeping", category: "Analytical and problem-solving", pattern: /\b(records?|recorded|notebook|tracked|tracking|spreadsheet|excel|ledger|minutes)\b/i, explanation: "You've kept written records, the basis of data entry, admin and analysis work." },
+  { name: "Record keeping", category: "Analytical and problem-solving", pattern: /\b(records?|keep\w* track|recorded|notebook|tracked|tracking|spreadsheet|excel|ledger|minutes)\b/i, explanation: "You've kept written records, the basis of data entry, admin and analysis work." },
   { name: "Event planning", category: "Organisation and planning", pattern: /\b(organi[sz]\w*|events?|planned|planning|schedul\w*|coordinat\w*)\b/i, explanation: "You've organised activities and people, a skill used in operations and project roles." },
   { name: "Teaching and coaching", category: "Communication", pattern: /\b(teach\w*|taught|tutor\w*|train\w*|coach\w*|mentor\w*)\b/i, explanation: "You've helped others learn, which builds clear explanation and patience." },
   { name: "Leadership", category: "Leadership", pattern: /\b(led|lead\w*|captain|secretary|president|head|managed|in charge)\b/i, explanation: "You've taken responsibility for a group or activity, showing initiative and ownership." },
@@ -21,8 +21,40 @@ const rules: Array<{ name: string; category: ModelSkillAnalysis["skills"][number
   { name: "Video production", category: "Creative", pattern: /\b(video|vlog|tutorial|episode|youtube)\b/i, explanation: "You've made videos, which builds planning, filming and editing skills." },
   { name: "Social media marketing", category: "Creative", pattern: /\b(instagram|tiktok|facebook|social media|posts?|followers|ads)\b/i, explanation: "You've worked with social media pages, the core of digital marketing roles." },
   { name: "Community service", category: "Interpersonal", pattern: /\b(volunteer\w*|charity|ngo|church|mosque|community)\b/i, explanation: "You've given time to your community, which shows reliability and teamwork." },
-  { name: "Written and spoken communication", category: "Communication", pattern: /\b(writ\w*|wrote|debat\w*|present\w*|speak\w*|announce\w*)\b/i, explanation: "You've communicated to an audience, which most roles rely on." },
+  { name: "Organisation", category: "Organisation and planning", pattern: /\b(arrang\w*|sort\w*|tid(?:y|ied|ying)|display\w*|shel(?:f|ves))\b/i, explanation: "You've kept things arranged and in order, which is the base of good organisation in any workplace." },
+  { name: "Written and spoken communication", category: "Communication", pattern: /\b(writ\w*|wrote|debat\w*|present\w*|speak\w*|announce\w*|attend\w* to|talk\w* (?:to|with)|explain\w*)\b/i, explanation: "You've communicated to an audience, which most roles rely on." },
 ];
+
+/** Everyday skills people often have without naming them. */
+const softCategories = new Set<string>(["Communication", "Interpersonal", "Organisation and planning", "Analytical and problem-solving", "Leadership"]);
+
+/** Skills used in many kinds of work, and where. */
+const transferableTo: Record<string, string> = {
+  Communication: "almost any job, from sales and teaching to office work",
+  Interpersonal: "customer service, hospitality, healthcare and team work of every kind",
+  "Organisation and planning": "office admin, operations, logistics and events",
+  "Analytical and problem-solving": "admin, finance, data and technical roles",
+  Leadership: "team roles, community programmes and running a business",
+  "Business and commercial": "sales, retail, marketing and running your own business",
+};
+
+const developOptions: Array<{ name: string; reason: string; ifMissing: string }> = [
+  { name: "Basic digital skills", reason: "Using spreadsheets, email and online tools opens up most office and business roles.", ifMissing: "Technical and digital" },
+  { name: "Written communication", reason: "Clear messages and short reports help you get hired and trusted with more.", ifMissing: "Communication" },
+  { name: "Planning and time management", reason: "Planning your work and meeting deadlines matters in every job.", ifMissing: "Organisation and planning" },
+  { name: "Working with numbers", reason: "Simple budgeting and tracking figures are useful in business, admin and finance roles.", ifMissing: "Analytical and problem-solving" },
+];
+
+const applications: Record<string, { title: string; explanation: string }> = {
+  "Business and commercial": { title: "Retail and sales", explanation: "Your selling experience applies to shop, market and sales roles, or growing a business of your own." },
+  Interpersonal: { title: "Customer service", explanation: "Dealing with customers well is the heart of front-desk, call-centre and support jobs." },
+  "Organisation and planning": { title: "Admin and operations", explanation: "Keeping things in order is what office admin, stock control and logistics roles need." },
+  "Analytical and problem-solving": { title: "Bookkeeping and records", explanation: "Keeping records is a first step towards bookkeeping, data entry and admin." },
+  Communication: { title: "Teaching and communication", explanation: "Explaining things clearly is used in training, tutoring and communications roles." },
+  Creative: { title: "Content and design", explanation: "Making content applies to social media, design and marketing work." },
+  "Technical and digital": { title: "Tech and support", explanation: "Technical skills apply to IT support, web and software roles." },
+  Leadership: { title: "Leading teams and projects", explanation: "Taking charge applies to supervising, coordinating projects and community work." },
+};
 
 function sentenceContaining(text: string, pattern: RegExp): string | null {
   const sentences = text.split(/(?<=[.!?])\s+|\s+—\s+/);
@@ -56,15 +88,27 @@ export function buildDemoAnalysis(sources: EvidenceSource[]): ModelSkillAnalysis
       confidence: evidence.length >= 2 ? "high" : "medium",
       evidence: evidence.map(({ sourceId, quote }) => ({ sourceId, quote })),
       nextStep: nextStep(demonstrated),
+      // A skill is "hidden" when the person never named it: we found it in what they described.
+      hidden: softCategories.has(rule.category) && !evidence.some((e) => e.quote.toLowerCase().includes(rule.name.toLowerCase().split(" ")[0])),
+      transferable: rule.category in transferableTo,
+      transferableTo: transferableTo[rule.category] ?? "",
     });
   }
 
   const hasStory = sources.some((s) => s.concrete);
+  const categories = new Set<string>(skills.map((s) => s.category));
+  const skillsToDevelop = developOptions.filter((g) => !categories.has(g.ifMissing)).slice(0, 3).map(({ name, reason }) => ({ name, reason }));
+  const careerApplications = [...categories]
+    .map((c) => applications[c])
+    .filter(Boolean)
+    .slice(0, 3);
   return {
     summary: skills.length
       ? `This is a demo analysis based on keywords in what you shared. It found ${skills.length} skill${skills.length === 1 ? "" : "s"} with supporting evidence. The full AI analysis will give richer, more specific results.`
       : "This demo analysis couldn't match any skills from keywords alone. The full AI analysis reads what you shared in more depth.",
     skills,
     moreInfoRequests: hasStory ? [] : ["Can you describe one piece of work you're proud of, what you did and who it was for?"],
+    skillsToDevelop,
+    careerApplications,
   };
 }
