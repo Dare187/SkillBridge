@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api-client";
 import { dimensions } from "@/lib/preferences/questions";
+import { levelLabels } from "@/lib/preferences/scoring";
+import { Badge } from "@/components/ui/badge";
 import type { ProfileView } from "@/lib/server/profile-view";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, Eyebrow } from "@/components/ui/card";
@@ -54,30 +56,45 @@ export function PreferenceResultView() {
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        {result.dimensions.map((d) => {
-          const dim = dimensions[d.key];
-          const position = ((d.score + 1) / 2) * 100;
-          return (
-            <Card key={d.key} className="flex flex-col p-6 sm:last:col-span-2">
-              <Eyebrow className="text-muted">{d.label}</Eyebrow>
-              <p className="mt-2 text-lg font-medium text-espresso">{d.summary}</p>
-              <div className="mt-auto pt-6">
-                <div className="relative h-1.5 rounded-full bg-beige" aria-hidden>
-                  <span className="absolute left-1/2 top-1/2 h-3 w-px -translate-y-1/2 bg-line-strong" />
-                  <span
-                    className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-paper bg-terracotta shadow-[var(--shadow-soft)]"
-                    style={{ left: `${position}%` }}
-                  />
+        {[...result.dimensions]
+          .sort((a, b) => b.average - a.average)
+          .map((d) => {
+            const dim = dimensions[d.key];
+            const position = ((d.average - 1) / 4) * 100;
+            const tone = d.level === "strong" ? "sage" : d.level === "moderate" ? "gold" : "neutral";
+            return (
+              <Card key={d.key} className="flex flex-col p-6" data-dimension={d.key}>
+                <div className="flex items-start justify-between gap-3">
+                  <Eyebrow className="text-muted">{d.label}</Eyebrow>
+                  <Badge tone={tone}>{levelLabels[d.level]}</Badge>
                 </div>
-                <div className="mt-2 flex justify-between text-xs font-medium text-muted">
-                  <span>{dim.low}</span>
-                  <span>{dim.high}</span>
+                <p className="mt-3 text-sm leading-relaxed text-espresso-700">{dim.measures}</p>
+                <div className="mt-5">
+                  <div className="relative h-1.5 rounded-full bg-beige" aria-hidden>
+                    <span className="absolute inset-y-0 left-0 rounded-full bg-terracotta/70" style={{ width: `${position}%` }} />
+                  </div>
+                  <p className="mt-2 flex justify-between text-xs font-medium text-muted">
+                    <span>Average {d.average.toFixed(1)} out of 5</span>
+                    <span>
+                      {d.questions} question{d.questions === 1 ? "" : "s"}
+                    </span>
+                  </p>
                 </div>
-              </div>
-            </Card>
-          );
-        })}
+                {d.level === "strong" || d.level === "moderate" ? (
+                  <p className="mt-4 text-sm text-espresso-700">
+                    <span className="font-semibold text-espresso">People with this preference often enjoy: </span>
+                    {dim.mayEnjoy.join(", ")}.
+                  </p>
+                ) : null}
+              </Card>
+            );
+          })}
       </div>
+      <p className="mt-6 text-xs leading-relaxed text-muted">
+        Scores are the average of your answers for each area, from 1 (strongly disagree) to 5 (strongly agree): 4.1 to
+        5.0 is a strong preference, 3.1 to 4.0 moderate, 2.1 to 3.0 neutral or mixed and 1.0 to 2.0 low. You can
+        have several strong preferences at once. A preference shows what you may enjoy, not a skill you have.
+      </p>
 
       <div className="mt-10 flex flex-wrap gap-3">
         <ButtonLink href="/preferences" variant="secondary">

@@ -53,7 +53,7 @@ export async function insightsInput(row: ProfileRow): Promise<{ input: InsightsI
 export function insightsHash(input: InsightsInput): string {
   const key = {
     skills: [...input.skills].sort((a, b) => a.id.localeCompare(b.id)),
-    preferences: { dims: input.preferences.dimensions.map((d) => [d.key, d.score]), setting: input.preferences.setting.key },
+    preferences: { dims: input.preferences.dimensions.map((d) => [d.key, d.average]), setting: input.preferences.setting.key },
     ageBand: input.ageBand,
     interests: { areas: [...input.interests.areas].sort(), notes: input.interests.notes },
   };

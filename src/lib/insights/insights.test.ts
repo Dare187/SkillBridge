@@ -12,11 +12,12 @@ const input = (over: Partial<InsightsInput> = {}): InsightsInput => ({
   ],
   preferences: {
     dimensions: [
-      { key: "teamwork", label: "Working with others", score: 0.75, strength: "strong", summary: "Clear preference: independent" },
-      { key: "thinking", label: "Approach to problems", score: 0, strength: "balanced", summary: "Comfortable both ways" },
-      { key: "structure", label: "Structure", score: -0.5, strength: "leaning", summary: "Leans structured" },
-      { key: "focus", label: "Main focus", score: -0.5, strength: "leaning", summary: "Leans people-oriented" },
-      { key: "pace", label: "Pace", score: 0, strength: "balanced", summary: "Comfortable both ways" },
+      { key: "collaboration", label: "Collaboration", average: 4.5, level: "strong", summary: "Strong preference for collaboration" },
+      { key: "independence", label: "Independence", average: 4, level: "moderate", summary: "Moderate preference for independence" },
+      { key: "analytical", label: "Analytical thinking", average: 3, level: "neutral", summary: "Neutral or mixed about analytical thinking" },
+      { key: "creativity", label: "Creativity", average: 2, level: "low", summary: "Low preference for creativity" },
+      { key: "structure", label: "Structure", average: 3, level: "neutral", summary: "Neutral or mixed about structure" },
+      { key: "flexibility", label: "Flexibility", average: 3.5, level: "moderate", summary: "Moderate preference for flexibility" },
     ],
     setting: { key: "remote", label: "Working from home or anywhere with internet" },
   },
@@ -31,7 +32,7 @@ const direction = (over: Partial<ModelInsights["directions"][number]> = {}): Mod
   why: "Your customer service and sales experience are a real start.",
   skillIds: ["customer-service", "sales-and-cash-handling"],
   styleFit: "You may enjoy field sales roles where you own your own accounts.",
-  styleKeys: ["teamwork"],
+  styleKeys: ["independence"],
   stageNote: "Look for entry-level sales roles or internships.",
   ...over,
 });
@@ -39,7 +40,7 @@ const direction = (over: Partial<ModelInsights["directions"][number]> = {}): Mod
 const raw = (over: Partial<ModelInsights> = {}): ModelInsights => ({
   summary: "You work well with customers and have started selling, and you like owning your own work.",
   strengths: [{ title: "Serving customers", explanation: "You deal with customers every day.", skillIds: ["customer-service"] }],
-  workStyle: [{ key: "teamwork", insight: "You may enjoy owning a piece of work from start to finish." }],
+  workStyle: [{ key: "independence", insight: "You may enjoy owning a piece of work from start to finish." }],
   directions: [direction()],
   ...over,
 });
@@ -70,8 +71,8 @@ describe("validateInsights", () => {
     const out = validateInsights(
       raw({
         workStyle: [
-          { key: "teamwork", insight: "Because you prefer working alone you would struggle in team roles." },
-          { key: "focus", insight: "You may enjoy plenty of contact with customers." },
+          { key: "independence", insight: "Because you prefer working alone you would struggle in team roles." },
+          { key: "collaboration", insight: "You may enjoy plenty of contact with customers." },
         ],
         directions: [
           direction({ name: "Team leadership", styleFit: "You're not suited to leading people because you're independent." }),
@@ -80,7 +81,7 @@ describe("validateInsights", () => {
       }),
       input(),
     )!;
-    expect(out.insights.workStyle.map((w) => w.key)).toEqual(["focus"]);
+    expect(out.insights.workStyle.map((w) => w.key)).toEqual(["collaboration"]);
     expect(out.insights.directions.map((d) => d.id)).toEqual(["sales"]);
   });
 
@@ -113,12 +114,18 @@ describe("demo insights", () => {
     expect(out.insights.directions[0].area).toBe("Sales and business development");
   });
 
-  it("does not let preferences change which directions are suggested", () => {
-    const a = buildDemoInsights(input());
-    const flipped = input();
-    flipped.preferences.dimensions = flipped.preferences.dimensions.map((d) => ({ ...d, score: -d.score }));
-    const b = buildDemoInsights(flipped);
-    expect(b.directions.map((d) => d.name)).toEqual(a.directions.map((d) => d.name));
+  it("lets preferences reorder skill-backed directions, but never add or justify one", () => {
+    const people = buildDemoInsights(input({ interests: { areas: [], notes: "" } }));
+    const solo = input({ interests: { areas: [], notes: "" } });
+    solo.preferences.dimensions = solo.preferences.dimensions.map((d) =>
+      d.key === "independence" ? { ...d, average: 5, level: "strong" as const } : { ...d, average: 1.5, level: "low" as const },
+    );
+    const alone = buildDemoInsights(solo);
+    // Only directions the person's skills support, whatever the preferences.
+    const backed = ["Customer support", "Community and social programmes", "Sales and business development", "Running a small business"];
+    for (const d of [...alone.directions, ...people.directions]) expect(backed).toContain(d.name);
+    expect(alone.directions[0].name).toBe("Running a small business");
+    for (const d of [...alone.directions, ...people.directions]) expect(d.skillIds).not.toContain("negotiation");
   });
 
   it("gives age-appropriate starting points", () => {
@@ -133,7 +140,7 @@ describe("insights prompt", () => {
   it("includes skills, preferences, interests and age, with no extra fields", () => {
     const msg = buildInsightsUserMessage(input());
     expect(msg).toContain('"id": "customer-service"');
-    expect(msg).toContain("Clear preference: independent");
+    expect(msg).toContain("Strong preference for collaboration");
     expect(msg).toContain("<age_range>18-24</age_range>");
     expect(msg).toContain("Sales and business development");
   });

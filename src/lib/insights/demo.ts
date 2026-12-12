@@ -1,6 +1,6 @@
 import type { AgeBand } from "@/lib/about/schema";
 import type { careerInterestAreas } from "@/lib/experience/sections";
-import { dimensions } from "@/lib/preferences/questions";
+import { dimensions, type DimensionKey } from "@/lib/preferences/questions";
 import type { InsightsInput, ModelInsights, StyleKey } from "./schema";
 
 /**
@@ -11,36 +11,37 @@ import type { InsightsInput, ModelInsights, StyleKey } from "./schema";
 
 type Area = (typeof careerInterestAreas)[number];
 
-const directionsByCategory: Record<string, Array<{ name: string; area: Area }>> = {
+/** Directions each skill category can lead to, and the working styles each direction tends to suit. */
+const directionsByCategory: Record<string, Array<{ name: string; area: Area; styles: DimensionKey[] }>> = {
   "Business and commercial": [
-    { name: "Sales and business development", area: "Sales and business development" },
-    { name: "Running a small business", area: "Entrepreneurship" },
+    { name: "Sales and business development", area: "Sales and business development", styles: ["collaboration", "flexibility"] },
+    { name: "Running a small business", area: "Entrepreneurship", styles: ["independence", "flexibility"] },
   ],
   "Technical and digital": [
-    { name: "Software and web development", area: "Technology and software" },
-    { name: "IT support", area: "Trades and hands-on technical work" },
+    { name: "Software and web development", area: "Technology and software", styles: ["analytical", "creativity"] },
+    { name: "IT support", area: "Trades and hands-on technical work", styles: ["analytical", "structure"] },
   ],
   Creative: [
-    { name: "Content creation and digital media", area: "Design and creative media" },
-    { name: "Digital marketing", area: "Marketing and communications" },
+    { name: "Content creation and digital media", area: "Design and creative media", styles: ["creativity", "independence"] },
+    { name: "Digital marketing", area: "Marketing and communications", styles: ["creativity", "flexibility"] },
   ],
   Communication: [
-    { name: "Teaching and training", area: "Education and training" },
-    { name: "Communications and PR", area: "Marketing and communications" },
+    { name: "Teaching and training", area: "Education and training", styles: ["collaboration", "structure"] },
+    { name: "Communications and PR", area: "Marketing and communications", styles: ["collaboration", "creativity"] },
   ],
   Interpersonal: [
-    { name: "Customer support", area: "Customer support and operations" },
-    { name: "Community and social programmes", area: "Community and social impact" },
+    { name: "Customer support", area: "Customer support and operations", styles: ["collaboration", "structure"] },
+    { name: "Community and social programmes", area: "Community and social impact", styles: ["collaboration", "flexibility"] },
   ],
   "Organisation and planning": [
-    { name: "Operations and administration", area: "Customer support and operations" },
-    { name: "Events and project coordination", area: "Customer support and operations" },
+    { name: "Operations and administration", area: "Customer support and operations", styles: ["structure", "analytical"] },
+    { name: "Events and project coordination", area: "Customer support and operations", styles: ["structure", "flexibility"] },
   ],
   "Analytical and problem-solving": [
-    { name: "Data and research", area: "Data and analysis" },
-    { name: "Bookkeeping and finance support", area: "Finance and accounting" },
+    { name: "Data and research", area: "Data and analysis", styles: ["analytical", "independence"] },
+    { name: "Bookkeeping and finance support", area: "Finance and accounting", styles: ["analytical", "structure"] },
   ],
-  Leadership: [{ name: "Team and programme coordination", area: "Community and social impact" }],
+  Leadership: [{ name: "Team and programme coordination", area: "Community and social impact", styles: ["collaboration", "structure"] }],
 };
 
 const themeTitles: Record<string, string> = {
@@ -52,19 +53,6 @@ const themeTitles: Record<string, string> = {
   "Organisation and planning": "Organising and planning",
   "Analytical and problem-solving": "Making sense of information",
   Leadership: "Taking the lead",
-};
-
-const poleNotes: Record<string, string> = {
-  Collaborative: "you may enjoy teams that plan and work closely together",
-  Independent: "you may enjoy roles where you own a piece of work from start to finish",
-  Analytical: "you may enjoy the parts that involve facts, numbers and step-by-step problem solving",
-  Creative: "you may enjoy the parts that involve new ideas and trying things out",
-  Structured: "you may enjoy organisations with clear plans and routines",
-  Flexible: "you may enjoy places where priorities shift and you choose how to work",
-  "People-oriented": "you may enjoy roles with plenty of contact with customers or colleagues",
-  "Task-oriented": "you may enjoy roles where you can focus deeply on the work itself",
-  "Fast and varied": "you may enjoy busy teams where every day is different",
-  "Steady and predictable": "you may enjoy roles with a steady rhythm and time to do things properly",
 };
 
 const settingNotes: Record<string, string> = {
@@ -101,8 +89,11 @@ export function buildDemoInsights(input: InsightsInput): ModelInsights {
     .filter((c) => c.skills.some((s) => s.type !== "inferred"))
     .sort((a, b) => b.score - a.score);
 
-  const leaning = input.preferences.dimensions.filter((d) => d.strength !== "balanced");
-  const poles = leaning.map((d) => ({ key: d.key as StyleKey, pole: d.score < 0 ? dimensions[d.key].low : dimensions[d.key].high }));
+  // Strong and moderate preferences, strongest first. Several can be strong at once.
+  const leading = input.preferences.dimensions
+    .filter((d) => d.level === "strong" || d.level === "moderate")
+    .sort((a, b) => b.average - a.average);
+  const leadingKeys = new Set<DimensionKey>(leading.map((d) => d.key));
 
   const strengths = ranked.slice(0, 3).map((c) => ({
     title: themeTitles[c.category] ?? c.category,
@@ -114,7 +105,7 @@ export function buildDemoInsights(input: InsightsInput): ModelInsights {
   }));
 
   const workStyle = [
-    ...poles.map((p) => ({ key: p.key, insight: `${poleNotes[p.pole].replace(/^you/, "You")}.` })),
+    ...leading.map((d) => ({ key: d.key as StyleKey, insight: `You may enjoy ${dimensions[d.key].suggests}.` })),
     { key: "setting" as StyleKey, insight: settingNotes[input.preferences.setting.key] },
   ];
 
@@ -122,13 +113,15 @@ export function buildDemoInsights(input: InsightsInput): ModelInsights {
   const candidates = ranked.flatMap((c) =>
     (directionsByCategory[c.category] ?? []).map((d) => ({ ...d, skills: c.skills.filter((s) => s.type !== "inferred") })),
   );
-  candidates.sort((a, b) => Number(interests.has(b.area)) - Number(interests.has(a.area)));
+  // Preferences only reorder directions the person's skills already support: interests first, then working-style match.
+  const styleMatch = (d: { styles: DimensionKey[] }) => d.styles.filter((k) => leadingKeys.has(k)).length;
+  candidates.sort((a, b) => Number(interests.has(b.area)) - Number(interests.has(a.area)) || styleMatch(b) - styleMatch(a));
   const seen = new Set<string>();
   const directions = candidates
     .filter((d) => (seen.has(d.name) ? false : (seen.add(d.name), true)))
     .slice(0, 3)
     .map((d) => {
-      const note = poles[0];
+      const matched = d.styles.filter((k) => leadingKeys.has(k));
       return {
         name: d.name,
         area: d.area,
@@ -137,10 +130,10 @@ export function buildDemoInsights(input: InsightsInput): ModelInsights {
           .map((s) => `${s.name.toLowerCase()} (${s.type})`)
           .join(" and ")} ${d.skills.length === 1 ? "is" : "are"} a real starting point for this.`,
         skillIds: d.skills.map((s) => s.id),
-        styleFit: note
-          ? `Within this direction, ${poleNotes[note.pole]}. There are roles for every working style here.`
-          : "You're comfortable working in different ways, which gives you plenty of room in this direction.",
-        styleKeys: note ? [note.key] : [],
+        styleFit: matched.length
+          ? `This often suits people with your preference for ${matched.map((k) => dimensions[k].label.toLowerCase()).join(" and ")}, though there are roles for every working style here.`
+          : "There are roles for many working styles in this direction, so you can shape it around how you like to work.",
+        styleKeys: matched as StyleKey[],
         stageNote: stageNote(input.ageBand),
       };
     });

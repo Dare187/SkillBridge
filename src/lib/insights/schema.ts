@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AgeBand } from "@/lib/about/schema";
 import { careerInterestAreas } from "@/lib/experience/sections";
 import { dimensions, type DimensionKey, type SettingKey } from "@/lib/preferences/questions";
-import type { Strength } from "@/lib/preferences/scoring";
+import type { PreferenceLevel } from "@/lib/preferences/scoring";
 import type { SkillType } from "@/lib/skills/schema";
 
 /**
@@ -26,7 +26,7 @@ export type InsightsInput = {
     explanation: string;
   }>;
   preferences: {
-    dimensions: Array<{ key: DimensionKey; label: string; score: number; strength: Strength; summary: string }>;
+    dimensions: Array<{ key: DimensionKey; label: string; average: number; level: PreferenceLevel; summary: string }>;
     setting: { key: SettingKey; label: string };
   };
   ageBand: AgeBand | null;

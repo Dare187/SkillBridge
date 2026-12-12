@@ -8,7 +8,7 @@ export const journeySteps = [
   {
     slug: "preferences",
     title: "Explore how you like to work",
-    summary: "A 10-question work-preference check: environment, teamwork, structure and more.",
+    summary: "Eight quick statements on collaboration, independence, analytical thinking, creativity, structure and flexibility.",
   },
   {
     slug: "skills",

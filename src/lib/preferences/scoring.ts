@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { dimensions, questions, settings, type DimensionKey, type SettingKey } from "./questions";
+import { dimensionKeys, dimensions, ratingQuestions, settings, type DimensionKey, type SettingKey } from "./questions";
 
-const scaleIds = questions.filter((q) => q.kind === "scale").map((q) => q.id);
+const ratingIds = ratingQuestions.map((q) => q.id);
 
 export const preferenceAnswersSchema = z.object({
-  scale: z.record(z.string(), z.number().int().min(-2).max(2)).refine(
-    (scale) => scaleIds.every((id) => id in scale) && Object.keys(scale).every((id) => scaleIds.includes(id)),
+  /** Question id → rating from 1 (strongly disagree) to 5 (strongly agree). */
+  scale: z.record(z.string(), z.number().int().min(1).max(5)).refine(
+    (scale) => ratingIds.every((id) => id in scale) && Object.keys(scale).every((id) => ratingIds.includes(id)),
     "Answer every question",
   ),
   setting: z.enum(Object.keys(settings) as [SettingKey, ...SettingKey[]]),
@@ -13,55 +14,59 @@ export const preferenceAnswersSchema = z.object({
 
 export type PreferenceAnswers = z.infer<typeof preferenceAnswersSchema>;
 
-export type Strength = "strong" | "leaning" | "balanced";
+/** Interpretation bands from the spec: 4.1–5.0 strong, 3.1–4.0 moderate, 2.1–3.0 neutral or mixed, 1.0–2.0 low. */
+export type PreferenceLevel = "strong" | "moderate" | "neutral" | "low";
+
+export const levelLabels: Record<PreferenceLevel, string> = {
+  strong: "Strong preference",
+  moderate: "Moderate preference",
+  neutral: "Neutral or mixed",
+  low: "Low preference",
+};
+
+export function levelFor(average: number): PreferenceLevel {
+  if (average >= 4.1) return "strong";
+  if (average >= 3.1) return "moderate";
+  if (average >= 2.1) return "neutral";
+  return "low";
+}
 
 export type DimensionResult = {
   key: DimensionKey;
   label: string;
-  /** -1 (fully "low" pole) to +1 (fully "high" pole). */
-  score: number;
-  strength: Strength;
-  /** Plain-language summary, e.g. "Leans collaborative". */
+  /** Total score ÷ number of questions for this dimension, from 1.0 to 5.0. */
+  average: number;
+  level: PreferenceLevel;
+  /** e.g. "Strong preference for collaboration". */
   summary: string;
+  questions: number;
 };
 
 export type PreferenceResult = {
   dimensions: DimensionResult[];
   setting: { key: SettingKey; label: string };
-  version: 1;
+  version: 2;
 };
 
-function describe(key: DimensionKey, score: number): { strength: Strength; summary: string } {
-  const dim = dimensions[key];
-  const magnitude = Math.abs(score);
-  if (magnitude < 0.25) return { strength: "balanced", summary: `Comfortable both ways (${dim.low.toLowerCase()} and ${dim.high.toLowerCase()})` };
-  const pole = score < 0 ? dim.low : dim.high;
-  return magnitude >= 0.75
-    ? { strength: "strong", summary: `Clear preference: ${pole.toLowerCase()}` }
-    : { strength: "leaning", summary: `Leans ${pole.toLowerCase()}` };
+function summaryFor(key: DimensionKey, level: PreferenceLevel): string {
+  const name = dimensions[key].label.toLowerCase();
+  if (level === "neutral") return `Neutral or mixed about ${name}`;
+  return `${levelLabels[level]} for ${name}`;
 }
 
 /** Deterministic scoring: no AI involved, so the same answers always give the same result. */
 export function scorePreferences(answers: PreferenceAnswers): PreferenceResult {
-  const totals = new Map<DimensionKey, { sum: number; count: number }>();
-
-  for (const q of questions) {
-    if (q.kind !== "scale") continue;
-    const raw = answers.scale[q.id];
-    const value = q.reversed ? -raw : raw;
-    const t = totals.get(q.dimension) ?? { sum: 0, count: 0 };
-    totals.set(q.dimension, { sum: t.sum + value, count: t.count + 1 });
-  }
-
-  const result = (Object.keys(dimensions) as DimensionKey[]).map((key) => {
-    const t = totals.get(key)!;
-    const score = Math.round((t.sum / t.count / 2) * 100) / 100;
-    return { key, label: dimensions[key].label, score, ...describe(key, score) };
+  const result = dimensionKeys.map((key) => {
+    const qs = ratingQuestions.filter((q) => q.dimension === key);
+    const total = qs.reduce((sum, q) => sum + answers.scale[q.id], 0);
+    const average = Math.round((total / qs.length) * 10) / 10;
+    const level = levelFor(average);
+    return { key, label: dimensions[key].label, average, level, summary: summaryFor(key, level), questions: qs.length };
   });
+  return { dimensions: result, setting: { key: answers.setting, label: settings[answers.setting] }, version: 2 };
+}
 
-  return {
-    dimensions: result,
-    setting: { key: answers.setting, label: settings[answers.setting] },
-    version: 1,
-  };
+/** Dimensions with a strong or moderate preference, strongest first. More than one can be strong. */
+export function leadingPreferences(result: PreferenceResult): DimensionResult[] {
+  return result.dimensions.filter((d) => d.level === "strong" || d.level === "moderate").sort((a, b) => b.average - a.average);
 }
