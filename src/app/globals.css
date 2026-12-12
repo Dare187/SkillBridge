@@ -1,26 +1,50 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * SkillBridge design tokens: navy, blue and white.
+ * Use these via Tailwind classes (bg-navy-900, text-brand-600, etc.).
+ */
+@theme {
+  --color-navy-950: #050d1f;
+  --color-navy-900: #0a1a3a;
+  --color-navy-800: #12285a;
+  --color-navy-700: #1c3a7a;
+  --color-navy-100: #e3e9f5;
+  --color-navy-50: #f3f6fb;
+
+  --color-brand-700: #1d4ed8;
+  --color-brand-600: #2563eb;
+  --color-brand-500: #3b82f6;
+  --color-brand-200: #bfdbfe;
+  --color-brand-100: #dbeafe;
+  --color-brand-50: #eff6ff;
+
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-line: #dbe3ef;
+
+  --color-success-600: #15803d;
+  --color-success-50: #f0fdf4;
+  --color-warning-600: #b45309;
+  --color-warning-50: #fffbeb;
+  --color-danger-600: #b91c1c;
+  --color-danger-50: #fef2f2;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1rem;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
 }
