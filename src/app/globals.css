@@ -140,7 +140,7 @@
 
 /* Room for the fixed bottom navigation on phones, including the home-indicator area. */
 @utility pb-safe-nav {
-  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
   @media (width >= 64rem) {
     padding-bottom: 3rem;
   }
