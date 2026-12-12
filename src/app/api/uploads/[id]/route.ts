@@ -7,5 +7,5 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { id } = await params;
   const profile = await findProfile();
   if (!profile || !(await deleteUpload(profile.id, id))) return jsonError(404, "That file wasn't found.");
-  return NextResponse.json({ uploads: listUploads(profile.id) });
+  return NextResponse.json({ uploads: await listUploads(profile.id) });
 }

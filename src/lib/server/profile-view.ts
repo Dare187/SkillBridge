@@ -17,7 +17,7 @@ export function profileAbout(row: ProfileRow | null): About {
  * The client-facing view of a profile. Stored JSON is re-validated on the way out, so a
  * malformed or outdated record degrades to "not started" instead of breaking the page.
  */
-export function profileView(row: ProfileRow | null) {
+export async function profileView(row: ProfileRow | null) {
   const exp = experienceSchema.safeParse(row?.experience ?? {});
   const experience = exp.success ? exp.data : emptyExperience();
 
@@ -37,10 +37,10 @@ export function profileView(row: ProfileRow | null) {
     experience,
     activities,
     links,
-    uploads: row ? listUploads(row.id) : [],
+    uploads: row ? await listUploads(row.id) : [],
     readiness: discoveryReadiness(experience, activities, about),
     preferences,
   };
 }
 
-export type ProfileView = ReturnType<typeof profileView>;
+export type ProfileView = Awaited<ReturnType<typeof profileView>>;

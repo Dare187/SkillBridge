@@ -12,7 +12,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function findProfile() {
   const id = (await cookies()).get(COOKIE)?.value;
   if (!id || !UUID_RE.test(id)) return null;
-  return getDb().query.profiles.findFirst({ where: eq(schema.profiles.id, id) }) ?? null;
+  return await (await getDb()).query.profiles.findFirst({ where: eq(schema.profiles.id, id) }) ?? null;
 }
 
 /**
@@ -25,7 +25,7 @@ export async function getOrCreateProfile() {
 
   const now = new Date().toISOString();
   const row = { id: randomUUID(), createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null };
-  getDb().insert(schema.profiles).values(row).run();
+  await (await getDb()).insert(schema.profiles).values(row);
 
   (await cookies()).set(COOKIE, row.id, {
     httpOnly: true,
@@ -37,10 +37,9 @@ export async function getOrCreateProfile() {
   return row;
 }
 
-export function updateProfile(id: string, values: Partial<Omit<typeof schema.profiles.$inferInsert, "id" | "createdAt">>) {
-  getDb()
+export async function updateProfile(id: string, values: Partial<Omit<typeof schema.profiles.$inferInsert, "id" | "createdAt">>) {
+  await (await getDb())
     .update(schema.profiles)
     .set({ ...values, updatedAt: new Date().toISOString() })
-    .where(eq(schema.profiles.id, id))
-    .run();
+    .where(eq(schema.profiles.id, id));
 }

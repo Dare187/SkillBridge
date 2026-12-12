@@ -19,9 +19,9 @@ const DAILY_LIMIT = Number(process.env.SKILLBRIDGE_DAILY_ANALYSIS_LIMIT ?? 10);
 export type InsightsReadiness = { ready: boolean; missing: Array<"skills" | "preferences"> };
 
 /** Everything the combined profile is built from, read from the saved profile on the server. */
-export function insightsInput(row: ProfileRow): { input: InsightsInput | null; readiness: InsightsReadiness } {
-  const view = profileView(row);
-  const analysis = latestSkillAnalysis(row.id);
+export async function insightsInput(row: ProfileRow): Promise<{ input: InsightsInput | null; readiness: InsightsReadiness }> {
+  const view = await profileView(row);
+  const analysis = await latestSkillAnalysis(row.id);
   const skills = profileSkills(analysis?.analysis ?? null, skillReview(row)).map((s) => ({
     id: s.id,
     name: s.name,
@@ -60,26 +60,27 @@ export function insightsHash(input: InsightsInput): string {
   return createHash("sha256").update(JSON.stringify(key)).digest("hex").slice(0, 32);
 }
 
-export function latestInsights(profileId: string): StoredInsights | null {
-  const row = getDb()
+export async function latestInsights(profileId: string): Promise<StoredInsights | null> {
+  const row = await (await getDb())
     .select()
     .from(schema.analyses)
     .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND)))
     .orderBy(desc(schema.analyses.createdAt))
     .limit(1)
-    .get();
+    .then((r) => r[0]);
   const data = row?.data as StoredInsights | undefined;
   return data?.version === 1 ? data : null;
 }
 
-function runsToday(profileId: string): number {
+async function runsToday(profileId: string): Promise<number> {
   const since = new Date(Date.now() - 86_400_000).toISOString();
   return (
-    getDb()
+    await (await getDb())
       .select({ n: count() })
       .from(schema.analyses)
       .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND), gte(schema.analyses.createdAt, since)))
-      .get()?.n ?? 0
+      .then((r) => r[0])
+      .then((r) => r?.n ?? 0)
   );
 }
 
@@ -102,7 +103,7 @@ async function callModel(input: InsightsInput): Promise<ModelInsights | null> {
 
 /** Build (or reuse) the combined profile. Output is validated against the person's own skills before saving. */
 export async function runInsights(row: ProfileRow, { force = false }: { force?: boolean } = {}): Promise<StoredInsights> {
-  const { input, readiness } = insightsInput(row);
+  const { input, readiness } = await insightsInput(row);
   if (!input) {
     const message = readiness.missing.includes("skills")
       ? "Find and review your skills first, then we can bring everything together."
@@ -112,9 +113,9 @@ export async function runInsights(row: ProfileRow, { force = false }: { force?: 
 
   const mode = aiMode();
   const hash = insightsHash(input);
-  const existing = latestInsights(row.id);
+  const existing = await latestInsights(row.id);
   if (!force && existing && existing.inputHash === hash && existing.mode === mode) return existing;
-  if (runsToday(row.id) >= DAILY_LIMIT) {
+  if (await runsToday(row.id) >= DAILY_LIMIT) {
     throw new AiError("Daily insights limit reached", "You've reached today's limit. Please try again tomorrow.", 429);
   }
 
@@ -151,9 +152,8 @@ export async function runInsights(row: ProfileRow, { force = false }: { force?: 
     removedClaims: validated.removedClaims,
     skills: input.skills.map(({ id, name, type, confirmed }) => ({ id, name, type, confirmed })),
   };
-  getDb()
+  await (await getDb())
     .insert(schema.analyses)
-    .values({ id: randomUUID(), profileId: row.id, kind: KIND, mode, inputHash: hash, data: stored, createdAt: stored.createdAt })
-    .run();
+    .values({ id: randomUUID(), profileId: row.id, kind: KIND, mode, inputHash: hash, data: stored, createdAt: stored.createdAt });
   return stored;
 }

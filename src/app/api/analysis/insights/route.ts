@@ -8,8 +8,8 @@ import { findProfile } from "@/lib/server/session";
 export async function GET() {
   const row = await findProfile();
   if (!row) return NextResponse.json({ result: null, stale: false, readiness: { ready: false, missing: ["skills", "preferences"] }, mode: aiMode() });
-  const { input, readiness } = insightsInput(row);
-  const result = latestInsights(row.id);
+  const { input, readiness } = await insightsInput(row);
+  const result = await latestInsights(row.id);
   return NextResponse.json({
     result,
     stale: !!result && (!input || result.inputHash !== insightsHash(input)),

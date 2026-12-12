@@ -1,9 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { and, asc, eq } from "drizzle-orm";
-import { getDb, schema, uploadsDir } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { zipLooksSafe } from "@/lib/connect/zip-guard";
 import { mimeFor, sniffFileType, uploadRules, type FileType, type UploadKind } from "@/lib/connect/files";
 
@@ -25,7 +23,20 @@ export type UploadView = {
   createdAt: string;
 };
 
-function toView(row: typeof schema.uploads.$inferSelect): UploadView {
+/** Upload metadata without the file bytes, for listings. */
+const meta = {
+  id: schema.uploads.id,
+  profileId: schema.uploads.profileId,
+  kind: schema.uploads.kind,
+  originalName: schema.uploads.originalName,
+  mimeType: schema.uploads.mimeType,
+  sizeBytes: schema.uploads.sizeBytes,
+  extractedText: schema.uploads.extractedText,
+  createdAt: schema.uploads.createdAt,
+};
+export type UploadMeta = Omit<typeof schema.uploads.$inferSelect, "content">;
+
+function toView(row: UploadMeta): UploadView {
   return {
     id: row.id,
     kind: row.kind as UploadKind,
@@ -37,12 +48,22 @@ function toView(row: typeof schema.uploads.$inferSelect): UploadView {
   };
 }
 
-export function listUploadRows(profileId: string) {
-  return getDb().select().from(schema.uploads).where(eq(schema.uploads.profileId, profileId)).orderBy(asc(schema.uploads.createdAt)).all();
+export async function listUploadRows(profileId: string) {
+  return await (await getDb()).select(meta).from(schema.uploads).where(eq(schema.uploads.profileId, profileId)).orderBy(asc(schema.uploads.createdAt));
 }
 
-export function listUploads(profileId: string): UploadView[] {
-  return listUploadRows(profileId).map(toView);
+/** The stored bytes of one of this profile's uploads. */
+export async function uploadContent(profileId: string, id: string): Promise<Buffer | null> {
+  const [row] = await (await getDb())
+    .select({ content: schema.uploads.content })
+    .from(schema.uploads)
+    .where(and(eq(schema.uploads.profileId, profileId), eq(schema.uploads.id, id)))
+    .limit(1);
+  return row?.content ?? null;
+}
+
+export async function listUploads(profileId: string): Promise<UploadView[]> {
+  return (await listUploadRows(profileId)).map(toView);
 }
 
 async function extractText(type: FileType, bytes: Uint8Array): Promise<string | null> {
@@ -80,7 +101,7 @@ export async function saveUpload(profileId: string, kind: UploadKind, file: File
   if (file.size === 0) throw new UploadError("That file is empty.");
   if (file.size > rules.maxBytes) throw new UploadError(`That file is too large. The limit is ${rules.maxBytes / 1024 / 1024} MB.`, 413);
 
-  const existing = listUploadRows(profileId).filter((u) => u.kind === kind);
+  const existing = (await listUploadRows(profileId)).filter((u) => u.kind === kind);
   // A CV is replaced; portfolio files accumulate up to the limit.
   if (rules.maxFiles > 1 && existing.length >= rules.maxFiles) {
     throw new UploadError(`You can upload up to ${rules.maxFiles} ${rules.label.toLowerCase()} files. Remove one first.`, 409);
@@ -94,10 +115,6 @@ export async function saveUpload(profileId: string, kind: UploadKind, file: File
 
   const text = await extractText(type, bytes);
   const id = randomUUID();
-  const dir = path.join(/*turbopackIgnore: true*/ uploadsDir(), profileId);
-  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-  const storagePath = path.join(/*turbopackIgnore: true*/ dir, `${id}.${type}`);
-  await fs.writeFile(storagePath, bytes, { mode: 0o600 });
 
   const row = {
     id,
@@ -106,24 +123,24 @@ export async function saveUpload(profileId: string, kind: UploadKind, file: File
     originalName: cleanName(file.name),
     mimeType: mimeFor[type],
     sizeBytes: bytes.byteLength,
-    storagePath,
+    content: Buffer.from(bytes),
     extractedText: text ? text.replace(/\s+\n/g, "\n").trim().slice(0, MAX_TEXT) || null : null,
     createdAt: new Date().toISOString(),
   };
-  getDb().insert(schema.uploads).values(row).run();
+  await (await getDb()).insert(schema.uploads).values(row);
 
   if (rules.maxFiles === 1) for (const old of existing) await deleteUpload(profileId, old.id);
-  return toView(row);
+  return toView({ ...row, content: undefined } as unknown as UploadMeta);
 }
 
 export async function deleteUpload(profileId: string, id: string): Promise<boolean> {
-  const row = getDb()
-    .select()
+  const row = await (await getDb())
+    .select({ id: schema.uploads.id })
     .from(schema.uploads)
     .where(and(eq(schema.uploads.profileId, profileId), eq(schema.uploads.id, id)))
-    .get();
+    .limit(1)
+    .then((r) => r[0]);
   if (!row) return false;
-  getDb().delete(schema.uploads).where(eq(schema.uploads.id, id)).run();
-  await fs.rm(row.storagePath, { force: true });
+  await (await getDb()).delete(schema.uploads).where(eq(schema.uploads.id, id));
   return true;
 }

@@ -27,6 +27,6 @@ export async function PUT(request: Request) {
   }
 
   const saved = aboutSchema.parse(about);
-  updateProfile(profile.id, { about: saved });
+  await updateProfile(profile.id, { about: saved });
   return NextResponse.json({ about: saved });
 }

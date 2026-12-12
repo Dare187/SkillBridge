@@ -1,13 +1,17 @@
 import "server-only";
-import fs from "node:fs";
 import path from "node:path";
-import Database from "better-sqlite3";
-import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import { sql } from "drizzle-orm";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
 
 /**
- * Ordered schema migrations. Each runs once; PRAGMA user_version records how many have run.
- * Never edit or reorder an existing entry: append a new one.
+ * Postgres everywhere:
+ * - DATABASE_URL set (for example a free Neon database on Vercel): node-postgres.
+ * - Otherwise: PGlite, an embedded Postgres, stored in ./data/pglite (or PGLITE_DATA_DIR,
+ *   "memory://" for tests). So local development needs no database setup.
+ *
+ * Ordered schema migrations. Each runs once; the schema_migrations table records how many
+ * have run. Never edit or reorder an existing entry: append a new one.
  */
 const MIGRATIONS: string[][] = [
   [
@@ -15,9 +19,13 @@ const MIGRATIONS: string[][] = [
        id TEXT PRIMARY KEY,
        created_at TEXT NOT NULL,
        updated_at TEXT NOT NULL,
-       experience TEXT,
-       preference_answers TEXT,
-       preference_result TEXT
+       experience JSONB,
+       preference_answers JSONB,
+       preference_result JSONB,
+       activities JSONB,
+       links JSONB,
+       skill_review JSONB,
+       about JSONB
      )`,
     `CREATE TABLE IF NOT EXISTS analyses (
        id TEXT PRIMARY KEY,
@@ -25,15 +33,10 @@ const MIGRATIONS: string[][] = [
        kind TEXT NOT NULL,
        mode TEXT NOT NULL,
        input_hash TEXT NOT NULL,
-       data TEXT NOT NULL,
+       data JSONB NOT NULL,
        created_at TEXT NOT NULL
      )`,
     `CREATE INDEX IF NOT EXISTS analyses_profile_kind ON analyses (profile_id, kind, created_at)`,
-  ],
-  // Screen 3: activity answers, public links and uploaded files.
-  [
-    `ALTER TABLE profiles ADD COLUMN activities TEXT`,
-    `ALTER TABLE profiles ADD COLUMN links TEXT`,
     `CREATE TABLE IF NOT EXISTS uploads (
        id TEXT PRIMARY KEY,
        profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -41,19 +44,12 @@ const MIGRATIONS: string[][] = [
        original_name TEXT NOT NULL,
        mime_type TEXT NOT NULL,
        size_bytes INTEGER NOT NULL,
-       storage_path TEXT NOT NULL,
+       content BYTEA NOT NULL,
        extracted_text TEXT,
        created_at TEXT NOT NULL
      )`,
     `CREATE INDEX IF NOT EXISTS uploads_profile ON uploads (profile_id, kind)`,
-  ],
-  // Screen 3: skill review decisions, age band and (for under-18s) guardian consent.
-  [
-    `ALTER TABLE profiles ADD COLUMN skill_review TEXT`,
-    `ALTER TABLE profiles ADD COLUMN about TEXT`,
-  ],
-  // Authorised account connections (OAuth). Tokens are stored encrypted; imported data is normalised and minimal.
-  [
+    // Authorised account connections (OAuth). Tokens are stored encrypted; imported data is normalised and minimal.
     `CREATE TABLE IF NOT EXISTS connections (
        id TEXT PRIMARY KEY,
        profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -66,7 +62,7 @@ const MIGRATIONS: string[][] = [
        refresh_token_enc TEXT,
        expires_at TEXT,
        status TEXT NOT NULL,
-       imported TEXT,
+       imported JSONB,
        imported_at TEXT,
        last_error TEXT,
        connected_at TEXT NOT NULL,
@@ -83,39 +79,58 @@ const MIGRATIONS: string[][] = [
   ],
 ];
 
-function migrate(sqlite: Database.Database) {
-  const current = sqlite.pragma("user_version", { simple: true }) as number;
-  for (let v = current; v < MIGRATIONS.length; v++) {
-    sqlite.transaction(() => {
-      for (const statement of MIGRATIONS[v]) sqlite.exec(statement);
-      sqlite.pragma(`user_version = ${v + 1}`);
-    })();
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+
+async function migrate(db: Db) {
+  // An advisory lock stops two server instances migrating at the same time.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(724001)`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER NOT NULL)`);
+    const rows = (await tx.execute(sql`SELECT version FROM schema_migrations`)) as unknown as { rows?: Array<{ version: number }> };
+    const list = rows.rows ?? (rows as unknown as Array<{ version: number }>);
+    const current = list.length ? Number(list[0].version) : 0;
+    for (let v = current; v < MIGRATIONS.length; v++) {
+      for (const statement of MIGRATIONS[v]) await tx.execute(sql.raw(statement));
+    }
+    if (current === 0) await tx.execute(sql`INSERT INTO schema_migrations (version) VALUES (${MIGRATIONS.length})`);
+    else if (current < MIGRATIONS.length) await tx.execute(sql`UPDATE schema_migrations SET version = ${MIGRATIONS.length}`);
+  });
+}
+
+async function createDb(): Promise<Db> {
+  const url = process.env.DATABASE_URL?.trim();
+  let db: Db;
+  if (url) {
+    const { Pool } = await import("pg");
+    const { drizzle } = await import("drizzle-orm/node-postgres");
+    // Small pool: serverless functions run many instances, and Neon's pooler handles the fan-in.
+    const pool = new Pool({ connectionString: url, max: 3, idleTimeoutMillis: 10_000 });
+    db = drizzle(pool, { schema }) as unknown as Db;
+  } else {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const { drizzle } = await import("drizzle-orm/pglite");
+    const dir = process.env.PGLITE_DATA_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "pglite");
+    const client = new PGlite(dir);
+    db = drizzle(client, { schema }) as unknown as Db;
   }
+  await migrate(db);
+  return db;
 }
 
-type Db = BetterSQLite3Database<typeof schema>;
+const globalForDb = globalThis as unknown as { skillbridgeDb?: Promise<Db> };
 
-const globalForDb = globalThis as unknown as { skillbridgeDb?: Db };
-
-function createDb(): Db {
-  const file = process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "skillbridge.db");
-  if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
-  const sqlite = new Database(file);
-  sqlite.pragma("journal_mode = WAL");
-  sqlite.pragma("foreign_keys = ON");
-  migrate(sqlite);
-  return drizzle(sqlite, { schema });
-}
-
-/** Lazily-created singleton (reused across hot reloads in development). */
-export function getDb(): Db {
-  globalForDb.skillbridgeDb ??= createDb();
+/** Lazily-created, migrated database (reused across hot reloads in development). */
+export function getDb(): Promise<Db> {
+  globalForDb.skillbridgeDb ??= createDb().catch((error) => {
+    globalForDb.skillbridgeDb = undefined; // let the next request retry
+    throw error;
+  });
   return globalForDb.skillbridgeDb;
 }
 
-/** Directory for uploaded files (outside the public folder; served only through the API). */
-export function uploadsDir(): string {
-  return process.env.UPLOADS_DIR ?? path.join(process.cwd(), "data", "uploads");
+/** Tests only: start from a fresh in-memory database. */
+export function resetDbForTests() {
+  globalForDb.skillbridgeDb = undefined;
 }
 
 export { schema };

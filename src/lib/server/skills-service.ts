@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import fs from "node:fs/promises";
 import { and, desc, eq, gte, count } from "drizzle-orm";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -22,34 +21,34 @@ import { collectSources, type DiscoveryInput, type EvidenceSource } from "@/lib/
 import { validateSkillAnalysis } from "@/lib/skills/validate";
 import { connectionEvidence, stripAccountEvidence } from "./connections";
 import { profileView } from "./profile-view";
-import { listUploadRows } from "./uploads";
+import { listUploadRows, uploadContent } from "./uploads";
 
 const KIND = "skills";
 const DAILY_LIMIT = Number(process.env.SKILLBRIDGE_DAILY_ANALYSIS_LIMIT ?? 10);
 /** The API accepts base64 images up to 5 MB, which is about 3.7 MB of raw bytes. */
 const MAX_IMAGE_BYTES = 3_700_000;
 
-type ImageMeta = { id: string; name: string; path: string; mimeType: string; sizeBytes: number };
+type ImageMeta = { id: string; profileId: string; name: string; mimeType: string; sizeBytes: number };
 
 /** Everything the person has shared that the analysis may use, gathered from the profile. */
-export function discoveryInput(row: ProfileRow): DiscoveryInput & { imageFiles: ImageMeta[] } {
-  const view = profileView(row);
+export async function discoveryInput(row: ProfileRow): Promise<DiscoveryInput & { imageFiles: ImageMeta[] }> {
+  const view = await profileView(row);
   // Files and links from an under-18 are used only once a guardian has agreed.
   const sharing = canShareEvidence(view.about);
-  const uploads = sharing ? listUploadRows(row.id) : [];
+  const uploads = sharing ? await listUploadRows(row.id) : [];
   const documents = uploads
     .filter((u) => u.extractedText)
     .map((u) => ({ id: u.id, kind: u.kind as "cv" | "portfolio", name: u.originalName, text: u.extractedText! }));
   const imageFiles = uploads
     .filter((u) => u.mimeType.startsWith("image/") && u.sizeBytes <= MAX_IMAGE_BYTES)
-    .map((u) => ({ id: u.id, name: u.originalName, path: u.storagePath, mimeType: u.mimeType, sizeBytes: u.sizeBytes }));
+    .map((u) => ({ id: u.id, name: u.originalName, profileId: row.id, mimeType: u.mimeType, sizeBytes: u.sizeBytes }));
   return {
     experience: view.experience,
     activities: view.activities,
     links: sharing ? view.links : [],
     ageBand: view.about.ageBand,
     // Connected accounts count as shared evidence too, so the same guardian rule applies.
-    accounts: sharing ? connectionEvidence(row.id) : [],
+    accounts: sharing ? await connectionEvidence(row.id) : [],
     documents,
     images: imageFiles.map(({ id, name }) => ({ id, name })),
     imageFiles,
@@ -70,16 +69,16 @@ export function inputHash(input: DiscoveryInput): string {
   return createHash("sha256").update(JSON.stringify(key)).digest("hex").slice(0, 32);
 }
 
-export function latestSkillAnalysis(profileId: string): StoredSkillAnalysis | null {
+export async function latestSkillAnalysis(profileId: string): Promise<StoredSkillAnalysis | null> {
   // YouTube data may be kept for at most 30 days, including quotes from it inside saved analyses.
-  stripAccountEvidence(profileId, "youtube", new Date(Date.now() - 30 * 86_400_000).toISOString());
-  const row = getDb()
+  await stripAccountEvidence(profileId, "youtube", new Date(Date.now() - 30 * 86_400_000).toISOString());
+  const row = await (await getDb())
     .select()
     .from(schema.analyses)
     .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND)))
     .orderBy(desc(schema.analyses.createdAt))
     .limit(1)
-    .get();
+    .then((r) => r[0]);
   const data = row?.data as StoredSkillAnalysis | undefined;
   // Analyses from before Screen 3 used a different shape; treat them as missing so a fresh one is made.
   return data?.version === 3 ? data : null;
@@ -90,13 +89,14 @@ export function skillReview(row: ProfileRow): SkillReview {
   return parsed.success ? parsed.data : {};
 }
 
-function analysesToday(profileId: string): number {
+async function analysesToday(profileId: string): Promise<number> {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const row = getDb()
+  const row = await (await getDb())
     .select({ n: count() })
     .from(schema.analyses)
     .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND), gte(schema.analyses.createdAt, since)))
-    .get();
+    .limit(1)
+    .then((r) => r[0]);
   return row?.n ?? 0;
 }
 
@@ -104,7 +104,9 @@ async function imageBlocks(images: ImageMeta[]): Promise<Anthropic.Beta.BetaCont
   const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
   for (const img of images) {
     try {
-      const data = (await fs.readFile(img.path)).toString("base64");
+      const bytes = await uploadContent(img.profileId, img.id);
+      if (!bytes) continue;
+      const data = bytes.toString("base64");
       blocks.push({ type: "text", text: `Image for sourceId "image:${img.id}" (${img.name}):` });
       blocks.push({
         type: "image",
@@ -146,17 +148,17 @@ async function callModel(input: DiscoveryInput, sources: EvidenceSource[], image
  * person's own words before it is stored; one retry is made if validation fails.
  */
 export async function runSkillAnalysis(row: ProfileRow, { force = false }: { force?: boolean } = {}): Promise<StoredSkillAnalysis> {
-  const input = discoveryInput(row);
-  if (!discoveryReadiness(input.experience, input.activities, profileView(row).about).ready) {
+  const input = await discoveryInput(row);
+  if (!discoveryReadiness(input.experience, input.activities, (await profileView(row)).about).ready) {
     throw new AiError("Discovery not ready", "Please tell us what you've done first, then we can look for your skills.", 409);
   }
 
   const mode = aiMode();
   const hash = inputHash(input);
-  const existing = latestSkillAnalysis(row.id);
+  const existing = await latestSkillAnalysis(row.id);
   if (!force && existing && existing.inputHash === hash && existing.mode === mode) return existing;
 
-  if (analysesToday(row.id) >= DAILY_LIMIT) {
+  if (await analysesToday(row.id) >= DAILY_LIMIT) {
     throw new AiError("Daily analysis limit reached", "You've reached today's analysis limit. Please try again tomorrow.", 429);
   }
 
@@ -195,9 +197,8 @@ export async function runSkillAnalysis(row: ProfileRow, { force = false }: { for
     createdAt: new Date().toISOString(),
     removedClaims: validated.removedClaims,
   };
-  getDb()
+  await (await getDb())
     .insert(schema.analyses)
-    .values({ id: randomUUID(), profileId: row.id, kind: KIND, mode, inputHash: hash, data: stored, createdAt: stored.createdAt })
-    .run();
+    .values({ id: randomUUID(), profileId: row.id, kind: KIND, mode, inputHash: hash, data: stored, createdAt: stored.createdAt });
   return stored;
 }

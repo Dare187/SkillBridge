@@ -20,7 +20,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pl
   if (!canShareEvidence(profileAbout(profile))) return backToConnect({ connect_error: "guardian", platform });
 
   try {
-    return NextResponse.redirect(beginConnection(profile.id, platform), 303);
+    return NextResponse.redirect(await beginConnection(profile.id, platform), 303);
   } catch (error) {
     logIntegrationError(platform, error);
     return backToConnect({ connect_error: error instanceof IntegrationError ? error.code : "failed", platform });
