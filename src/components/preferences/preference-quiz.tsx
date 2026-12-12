@@ -9,6 +9,7 @@ import type { ProfileView } from "@/lib/server/profile-view";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
+import { Eyebrow } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 
 const scale = [
@@ -81,30 +82,42 @@ export function PreferenceQuiz() {
 
   return (
     <div className="max-w-2xl">
-      <Notice className="mb-6">
+      <Notice className="mb-8">
         This is a short reflection on how you like to work, not a personality test or clinical assessment. There are no
         right or wrong answers, and your answers never limit which careers you can pursue.
       </Notice>
 
-      <div className="mb-4 flex items-center justify-between text-sm text-muted">
-        <span>
-          Question {index + 1} of {questions.length}
-        </span>
-        <span>{Math.round(((index + (answered ? 1 : 0)) / questions.length) * 100)}% done</span>
+      <div className="mb-5">
+        <div className="flex items-center justify-between text-sm">
+          <span className="font-semibold text-espresso">
+            Question {index + 1} <span className="font-normal text-muted">of {questions.length}</span>
+          </span>
+          <span className="text-muted">{Math.round(((index + (answered ? 1 : 0)) / questions.length) * 100)}% done</span>
+        </div>
+        <div className="mt-3 h-1 rounded-full bg-beige" aria-hidden>
+          <div
+            className="h-full rounded-full bg-sage transition-[width] duration-300"
+            style={{ width: `${((index + (answered ? 1 : 0)) / questions.length) * 100}%` }}
+          />
+        </div>
       </div>
 
-      <Card className="p-4 sm:p-6">
+      <Card className="p-5 sm:p-8">
         <fieldset>
-          <legend className="text-xl font-semibold text-navy-900">{q.prompt}</legend>
+          <Eyebrow className="mb-3">{q.kind === "scale" ? "Choose where you sit" : "Pick one"}</Eyebrow>
+          <legend className="sr-only">{q.prompt}</legend>
+          <p className="font-display text-2xl leading-snug text-espresso sm:text-[1.75rem]" aria-hidden>
+            {q.prompt}
+          </p>
 
           {q.kind === "scale" ? (
             <>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <p className="rounded-xl bg-navy-50 p-4 text-sm text-navy-800">
-                  <span className="font-bold text-brand-700">A.</span> {q.a}
+                <p className="rounded-[var(--radius-control)] border border-line bg-ivory p-4 text-sm leading-relaxed text-espresso-700">
+                  <span className="mr-1 font-display text-base italic text-terracotta-700">A</span> {q.a}
                 </p>
-                <p className="rounded-xl bg-navy-50 p-4 text-sm text-navy-800">
-                  <span className="font-bold text-brand-700">B.</span> {q.b}
+                <p className="rounded-[var(--radius-control)] border border-line bg-ivory p-4 text-sm leading-relaxed text-espresso-700">
+                  <span className="mr-1 font-display text-base italic text-terracotta-700">B</span> {q.b}
                 </p>
               </div>
               <div className="mt-6 grid grid-cols-5 gap-1 sm:gap-2" role="radiogroup" aria-label="Your answer">
@@ -114,8 +127,10 @@ export function PreferenceQuiz() {
                     <label
                       key={option.value}
                       className={cn(
-                        "flex cursor-pointer flex-col items-center gap-2 rounded-xl border px-1 py-2 text-center text-[11px] font-medium leading-tight transition-colors sm:p-2 sm:text-sm",
-                        on ? "border-brand-600 bg-brand-50 text-brand-700" : "border-line text-muted hover:border-brand-500",
+                        "flex cursor-pointer flex-col items-center gap-2 rounded-[var(--radius-control)] border px-1 py-3 text-center text-[11px] font-medium leading-tight transition-colors has-focus-visible:ring-2 has-focus-visible:ring-terracotta sm:px-2 sm:text-sm",
+                        on
+                          ? "border-terracotta bg-terracotta-50 text-terracotta-700"
+                          : "border-line bg-paper text-muted hover:border-line-strong hover:bg-sand",
                       )}
                     >
                       <input
@@ -124,8 +139,17 @@ export function PreferenceQuiz() {
                         value={option.value}
                         checked={on}
                         onChange={() => setDraft({ ...draft, scale: { ...draft.scale, [q.id]: option.value } })}
-                        className="accent-brand-600"
+                        className="sr-only"
                       />
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "flex size-5 items-center justify-center rounded-full border-2 transition-colors",
+                          on ? "border-terracotta" : "border-taupe",
+                        )}
+                      >
+                        {on ? <span className="size-2.5 rounded-full bg-terracotta" /> : null}
+                      </span>
                       {option.label}
                     </label>
                   );
@@ -140,8 +164,10 @@ export function PreferenceQuiz() {
                   <label
                     key={key}
                     className={cn(
-                      "flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors",
-                      on ? "border-brand-600 bg-brand-50 text-brand-700" : "border-line text-navy-800 hover:border-brand-500",
+                      "flex cursor-pointer items-center gap-4 rounded-[var(--radius-control)] border p-4 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-terracotta",
+                      on
+                        ? "border-terracotta bg-terracotta-50 font-medium text-terracotta-700"
+                        : "border-line bg-paper text-espresso-700 hover:border-line-strong hover:bg-sand",
                     )}
                   >
                     <input
@@ -150,8 +176,17 @@ export function PreferenceQuiz() {
                       value={key}
                       checked={on}
                       onChange={() => setDraft({ ...draft, setting: key })}
-                      className="accent-brand-600"
+                      className="sr-only"
                     />
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                        on ? "border-terracotta" : "border-taupe",
+                      )}
+                    >
+                      {on ? <span className="size-2.5 rounded-full bg-terracotta" /> : null}
+                    </span>
                     {label}
                   </label>
                 );
@@ -162,17 +197,17 @@ export function PreferenceQuiz() {
       </Card>
 
       {saveError ? (
-        <p role="alert" className="mt-4 rounded-xl bg-danger-50 px-4 py-3 text-sm text-danger-600">
+        <p role="alert" className="mt-4 rounded-[var(--radius-control)] border border-danger/20 bg-danger-50 px-4 py-3 text-sm font-medium text-danger">
           {saveError}
         </p>
       ) : null}
 
-      <div className="mt-6 flex justify-between">
+      <div className="mt-8 flex justify-between">
         <Button variant="secondary" onClick={() => setIndex(index - 1)} disabled={index === 0 || saving}>
           Back
         </Button>
         {isLast ? (
-          <Button onClick={submit} disabled={!answered || saving}>
+          <Button onClick={submit} disabled={!answered} loading={saving}>
             {saving ? "Saving…" : "See my work preferences"}
           </Button>
         ) : (

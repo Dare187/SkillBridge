@@ -129,21 +129,32 @@ export function ExperienceWizard() {
   return (
     <div className="grid gap-8 lg:grid-cols-[220px_1fr]">
       <nav aria-label="Experience sections" className="hidden lg:block">
-        <ol className="space-y-1 text-sm">
+        <ol className="sticky top-28 space-y-1 rounded-[var(--radius-card)] border border-line bg-paper/70 p-3 text-sm">
           {steps.map((s, i) => (
             <li key={i}>
               <button
                 type="button"
                 onClick={() => !saving && save(i)}
                 className={cn(
-                  "w-full rounded-lg px-3 py-2 text-left",
-                  i === stepIndex ? "bg-brand-50 font-semibold text-brand-700" : "text-muted hover:bg-navy-50",
+                  "flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-left transition-colors",
+                  i === stepIndex ? "bg-terracotta-50 font-semibold text-terracotta-700" : "text-muted hover:bg-sand hover:text-espresso",
                 )}
                 aria-current={i === stepIndex ? "step" : undefined}
               >
-                {stepTitle(s)}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    i === stepIndex
+                      ? "bg-terracotta"
+                      : s.kind === "section" && experience[s.key].length > 0
+                        ? "bg-sage"
+                        : "border border-taupe",
+                  )}
+                />
+                <span className="flex-1">{stepTitle(s)}</span>
                 {s.kind === "section" && experience[s.key].length > 0 ? (
-                  <span className="ml-1 text-xs text-muted">({experience[s.key].length})</span>
+                  <span className="text-xs font-medium text-sage-700">{experience[s.key].length}</span>
                 ) : null}
               </button>
             </li>
@@ -152,8 +163,8 @@ export function ExperienceWizard() {
       </nav>
 
       <div>
-        <p className="text-sm text-muted lg:hidden">
-          Part {stepIndex + 1} of {steps.length}
+        <p className="mb-4 text-sm font-medium text-muted lg:hidden">
+          Part {stepIndex + 1} of {steps.length} · {stepTitle(step)}
         </p>
 
         {step.kind === "section" ? (
@@ -173,12 +184,12 @@ export function ExperienceWizard() {
         )}
 
         {saveError ? (
-          <p role="alert" className="mt-6 rounded-xl bg-danger-50 px-4 py-3 text-sm text-danger-600">
+          <p role="alert" className="mt-6 rounded-[var(--radius-control)] border border-danger/20 bg-danger-50 px-4 py-3 text-sm font-medium text-danger">
             {saveError}
           </p>
         ) : null}
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-7">
           <Button variant="secondary" onClick={() => save(stepIndex - 1)} disabled={stepIndex === 0 || saving}>
             Back
           </Button>
@@ -187,12 +198,13 @@ export function ExperienceWizard() {
               onClick={async () => {
                 if ((await save(stepIndex)) && readiness.ready) router.push("/preferences");
               }}
-              disabled={!readiness.ready || saving}
+              disabled={!readiness.ready}
+              loading={saving}
             >
               {saving ? "Saving…" : "Continue to work preferences"}
             </Button>
           ) : (
-            <Button onClick={() => save(stepIndex + 1)} disabled={saving}>
+            <Button onClick={() => save(stepIndex + 1)} loading={saving}>
               {saving ? "Saving…" : "Save and continue"}
             </Button>
           )}
@@ -218,24 +230,25 @@ function SectionStep({
 
   return (
     <section aria-labelledby="section-title">
-      <h2 id="section-title" className="text-2xl font-bold text-navy-900">
+      <h2 id="section-title" className="text-3xl">
         {section.title}
       </h2>
-      <p className="mt-2 text-muted">{section.intro}</p>
-      <p className="mt-1 text-sm text-muted">Nothing to add here? That&rsquo;s fine, just continue.</p>
+      <p className="mt-3 leading-relaxed text-muted">{section.intro}</p>
+      <p className="mt-1 text-sm text-taupe-700">Nothing to add here? That&rsquo;s fine, just continue.</p>
 
-      <div className="mt-6 space-y-5">
+      <div className="mt-8 space-y-5">
         {entries.map((entry, i) => {
           const fid = (f: string) => `${entry.id}-${f}`;
           return (
             <Card key={entry.id} className="space-y-4">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-navy-800">
-                  {section.title} {i + 1}
+                <p className="font-display text-lg text-espresso">
+                  <span className="italic text-terracotta-700">{String(i + 1).padStart(2, "0")}</span>{" "}
+                  {entry.title.trim() || section.title}
                 </p>
                 <button
                   type="button"
-                  className="text-sm font-medium text-danger-600 hover:underline"
+                  className="rounded-md px-2 py-1 text-sm font-medium text-muted transition-colors hover:bg-danger-50 hover:text-danger"
                   onClick={() => onChange(entries.filter((e) => e.id !== entry.id))}
                 >
                   Remove
@@ -291,7 +304,11 @@ function SectionStep({
       </div>
 
       {entries.length < LIMITS.entriesPerSection ? (
-        <Button variant="secondary" className="mt-5" onClick={() => onChange([...entries, newEntry()])}>
+        <Button
+          variant="secondary"
+          className="mt-5 w-full border-dashed bg-transparent sm:w-auto"
+          onClick={() => onChange([...entries, newEntry()])}
+        >
           + Add {entries.length ? "another" : "an"} entry
         </Button>
       ) : null}
@@ -314,10 +331,10 @@ function InterestsStep({
 
   return (
     <section aria-labelledby="interests-title">
-      <h2 id="interests-title" className="text-2xl font-bold text-navy-900">
+      <h2 id="interests-title" className="text-3xl">
         Career interests
       </h2>
-      <p className="mt-2 text-muted">Which areas are you curious about? Pick as many as you like.</p>
+      <p className="mt-3 leading-relaxed text-muted">Which areas are you curious about? Pick as many as you like.</p>
 
       <fieldset className="mt-6">
         <legend className="sr-only">Career areas</legend>
@@ -331,10 +348,17 @@ function InterestsStep({
                 aria-pressed={on}
                 onClick={() => toggle(area)}
                 className={cn(
-                  "rounded-full border px-4 py-2 text-sm font-medium transition-colors",
-                  on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-navy-800 hover:border-brand-500",
+                  "inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors",
+                  on
+                    ? "border-terracotta bg-terracotta-50 text-terracotta-700"
+                    : "border-line bg-paper text-espresso-700 hover:border-line-strong hover:bg-sand",
                 )}
               >
+                {on ? (
+                  <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
+                    <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : null}
                 {area}
               </button>
             );
@@ -342,7 +366,7 @@ function InterestsStep({
         </div>
       </fieldset>
 
-      <div className="mt-6">
+      <div className="mt-8">
         <Field label="Anything else about the work you'd like to do?" htmlFor="interest-notes" hint="Optional: goals, roles you've heard of, things you definitely don't want.">
           <Textarea
             id="interest-notes"
@@ -371,13 +395,13 @@ function ReviewStep({
 
   return (
     <section aria-labelledby="review-title">
-      <h2 id="review-title" className="text-2xl font-bold text-navy-900">
+      <h2 id="review-title" className="text-3xl">
         Review your story
       </h2>
-      <p className="mt-2 text-muted">We&rsquo;ll only use what you&rsquo;ve written here to find your skills.</p>
+      <p className="mt-3 leading-relaxed text-muted">We&rsquo;ll only use what you&rsquo;ve written here to find your skills.</p>
 
       {problems.length ? (
-        <div className="mt-6 rounded-card border border-warning-600/20 bg-warning-50 p-5 text-sm text-warning-600">
+        <div className="mt-6 rounded-[var(--radius-control)] border border-gold/40 bg-gold-100 p-5 text-sm text-gold-700">
           <p className="font-semibold">A few things to finish first</p>
           <ul className="mt-2 space-y-1">
             {problems.map((p, i) => (
@@ -391,15 +415,17 @@ function ReviewStep({
           </ul>
         </div>
       ) : (
-        <Notice className="mt-6">Looking good. Next, a short check on how you like to work.</Notice>
+        <Notice tone="sage" className="mt-6">
+          Looking good. Next, a short check on how you like to work.
+        </Notice>
       )}
 
-      <div className="mt-6 space-y-4">
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
         {experienceSections.map((s, i) => (
-          <Card key={s.key} className="p-5">
+          <Card key={s.key} className="p-5 sm:p-6">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-navy-900">{s.title}</h3>
-              <button type="button" className="text-sm font-medium text-brand-700 hover:underline" onClick={() => onEdit(i)}>
+              <h3 className="text-xl">{s.title}</h3>
+              <button type="button" className="text-sm font-semibold text-terracotta-700 hover:underline" onClick={() => onEdit(i)}>
                 Edit
               </button>
             </div>
@@ -407,19 +433,19 @@ function ReviewStep({
               <ul className="mt-2 space-y-1 text-sm text-muted">
                 {experience[s.key].map((e) => (
                   <li key={e.id}>
-                    <span className="font-medium text-navy-800">{e.title}</span>
+                    <span className="font-semibold text-espresso">{e.title}</span>
                     {e.organisation ? `, ${e.organisation}` : ""}
                     {e.period ? ` (${e.period})` : ""}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-muted">Nothing added.</p>
+              <p className="mt-2 text-sm italic text-taupe-700">Nothing added.</p>
             )}
           </Card>
         ))}
-        <Card className="p-5">
-          <h3 className="font-semibold text-navy-900">Career interests</h3>
+        <Card className="p-5 sm:p-6 md:col-span-2">
+          <h3 className="text-xl">Career interests</h3>
           <p className="mt-2 text-sm text-muted">
             {experience.careerInterests.areas.length ? experience.careerInterests.areas.join(", ") : "No areas picked."}
           </p>
