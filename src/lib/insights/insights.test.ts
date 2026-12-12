@@ -38,6 +38,7 @@ const direction = (over: Partial<ModelInsights["directions"][number]> = {}): Mod
 });
 
 const raw = (over: Partial<ModelInsights> = {}): ModelInsights => ({
+  traitProfile: { traits: [], personalitySummary: "A practical person who works well with customers.", motivations: [], developmentAreas: [] },
   summary: "You work well with customers and have started selling, and you like owning your own work.",
   strengths: [{ title: "Serving customers", explanation: "You deal with customers every day.", skillIds: ["customer-service"] }],
   workStyle: [{ key: "independence", insight: "You may enjoy owning a piece of work from start to finish." }],

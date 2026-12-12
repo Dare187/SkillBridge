@@ -1,3 +1,4 @@
+import { buildDemoTraits } from "@/lib/traits/demo";
 import type { AgeBand } from "@/lib/about/schema";
 import type { careerInterestAreas } from "@/lib/experience/sections";
 import { dimensions, type DimensionKey } from "@/lib/preferences/questions";
@@ -147,5 +148,6 @@ export function buildDemoInsights(input: InsightsInput): ModelInsights {
     strengths,
     workStyle,
     directions,
+    traitProfile: buildDemoTraits(input),
   };
 }

@@ -3,7 +3,8 @@ import type { AgeBand } from "@/lib/about/schema";
 import { careerInterestAreas } from "@/lib/experience/sections";
 import { dimensions, type DimensionKey, type SettingKey } from "@/lib/preferences/questions";
 import type { PreferenceLevel } from "@/lib/preferences/scoring";
-import type { SkillType } from "@/lib/skills/schema";
+import type { SkillLevel, SkillType } from "@/lib/skills/schema";
+import { modelTraitsSchema, traitProfileSchema } from "@/lib/traits/schema";
 
 /**
  * Stage 4: the combined profile. Skills (what the person can do, with evidence) and work
@@ -24,6 +25,7 @@ export type InsightsInput = {
     confirmed: boolean;
     addedByYou: boolean;
     explanation: string;
+    level?: SkillLevel;
   }>;
   preferences: {
     dimensions: Array<{ key: DimensionKey; label: string; average: number; level: PreferenceLevel; summary: string }>;
@@ -60,6 +62,8 @@ export const modelInsightsSchema = z.object({
       stageNote: z.string(),
     }),
   ),
+  /** The ten-trait profile, scored from evidence. */
+  traitProfile: modelTraitsSchema,
 });
 export type ModelInsights = z.infer<typeof modelInsightsSchema>;
 
@@ -95,6 +99,8 @@ export const insightsSchema = z.object({
     )
     .min(1)
     .max(4),
+  /** Missing on combined profiles made before the trait profile was added. */
+  traitProfile: traitProfileSchema.nullable().default(null),
 });
 export type Insights = z.infer<typeof insightsSchema>;
 

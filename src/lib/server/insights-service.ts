@@ -30,6 +30,7 @@ export async function insightsInput(row: ProfileRow): Promise<{ input: InsightsI
     confirmed: s.confirmed,
     addedByYou: s.addedByYou,
     explanation: s.explanation,
+    level: s.level,
   }));
 
   const missing: InsightsReadiness["missing"] = [];
