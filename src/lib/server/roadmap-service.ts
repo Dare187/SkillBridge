@@ -1,0 +1,157 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { and, count, desc, eq, gte } from "drizzle-orm";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { getDb, schema } from "@/lib/db";
+import type { ProfileRow } from "@/lib/db/schema";
+import { AI_MODEL, AiError, aiMode, anthropic, toAiError } from "@/lib/ai/client";
+import { buildDemoRoadmap } from "@/lib/roadmap/demo";
+import { buildRoadmapUserMessage, ROADMAP_SYSTEM_PROMPT } from "@/lib/roadmap/prompt";
+import {
+  modelRoadmapSchema,
+  roadmapProgressSchema,
+  type HoursPerWeek,
+  type ModelRoadmap,
+  type RoadmapInput,
+  type RoadmapProgress,
+  type StoredRoadmap,
+} from "@/lib/roadmap/schema";
+import { validateRoadmap, type ValidatedRoadmap } from "@/lib/roadmap/validate";
+import { latestCareers } from "./careers-service";
+import { profileAbout } from "./profile-view";
+
+const KIND = "roadmap";
+const DAILY_LIMIT = Number(process.env.SKILLBRIDGE_DAILY_ANALYSIS_LIMIT ?? 10);
+
+/** The chosen path from the latest career paths, plus the person's skills it uses and their age range. */
+export async function roadmapInput(row: ProfileRow, pathId: string, hoursPerWeek: HoursPerWeek): Promise<RoadmapInput | null> {
+  const careers = await latestCareers(row.id);
+  const path = careers?.careers.paths.find((p) => p.id === pathId);
+  if (!careers || !path) return null;
+  const names = new Map(careers.skills.map((s) => [s.id, s.name]));
+  const haveSkills = path.matchedSkills.map((m) => names.get(m.skillId)).filter((n): n is string => !!n);
+  return { path, haveSkills, hoursPerWeek, ageBand: profileAbout(row).ageBand };
+}
+
+export async function latestRoadmap(profileId: string): Promise<StoredRoadmap | null> {
+  const [row] = await (await getDb())
+    .select()
+    .from(schema.analyses)
+    .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND)))
+    .orderBy(desc(schema.analyses.createdAt))
+    .limit(1);
+  const data = row?.data as StoredRoadmap | undefined;
+  return data?.version === 1 ? data : null;
+}
+
+/** Ticked tasks for the current roadmap; progress for an older roadmap is ignored. */
+export function roadmapProgress(row: ProfileRow, roadmap: StoredRoadmap | null): RoadmapProgress | null {
+  if (!roadmap) return null;
+  const parsed = roadmapProgressSchema.safeParse(row.roadmapProgress);
+  return parsed.success && parsed.data.roadmapId === roadmap.id ? parsed.data : { roadmapId: roadmap.id, done: [] };
+}
+
+export async function setTaskDone(row: ProfileRow, taskId: string, done: boolean): Promise<RoadmapProgress> {
+  const roadmap = await latestRoadmap(row.id);
+  if (!roadmap) throw new AiError("No roadmap", "Make a roadmap first.", 409);
+  const known = roadmap.roadmap.phases.some((p) => p.weeks.some((w) => w.tasks.some((t) => t.id === taskId)));
+  if (!known) throw new AiError("Unknown task", "That task isn't on your roadmap.", 400);
+  const current = roadmapProgress(row, roadmap)!;
+  const set = new Set(current.done);
+  if (done) set.add(taskId);
+  else set.delete(taskId);
+  const progress: RoadmapProgress = { roadmapId: roadmap.id, done: [...set] };
+  await (await getDb())
+    .update(schema.profiles)
+    .set({ roadmapProgress: progress, updatedAt: new Date().toISOString() })
+    .where(eq(schema.profiles.id, row.id));
+  return progress;
+}
+
+async function runsToday(profileId: string): Promise<number> {
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const [row] = await (await getDb())
+    .select({ n: count() })
+    .from(schema.analyses)
+    .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND), gte(schema.analyses.createdAt, since)));
+  return row?.n ?? 0;
+}
+
+async function callModel(input: RoadmapInput): Promise<ModelRoadmap | null> {
+  const response = await anthropic().beta.messages.parse({
+    model: AI_MODEL,
+    max_tokens: 16000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "medium", format: betaZodOutputFormat(modelRoadmapSchema) },
+    system: ROADMAP_SYSTEM_PROMPT,
+    messages: [{ role: "user", content: buildRoadmapUserMessage(input) }],
+  });
+  if (response.stop_reason === "refusal") {
+    throw new AiError("Model refused roadmap", "We couldn't make a roadmap. Please try another career path.", 422);
+  }
+  if (response.stop_reason === "max_tokens") return null;
+  return response.parsed_output ?? null;
+}
+
+/** Make a 90-day roadmap for one career path. Reuses the latest one when nothing changed. */
+export async function runRoadmap(
+  row: ProfileRow,
+  { pathId, hoursPerWeek, force = false }: { pathId: string; hoursPerWeek: HoursPerWeek; force?: boolean },
+): Promise<StoredRoadmap> {
+  const careers = await latestCareers(row.id);
+  if (!careers) throw new AiError("Roadmap not ready", "See your career paths first, then pick one for your roadmap.", 409);
+  const input = await roadmapInput(row, pathId, hoursPerWeek);
+  if (!input) throw new AiError("Unknown path", "That career path isn't in your latest results. Please pick one again.", 400);
+
+  const mode = aiMode();
+  const existing = await latestRoadmap(row.id);
+  if (
+    !force &&
+    existing &&
+    existing.pathId === pathId &&
+    existing.hoursPerWeek === hoursPerWeek &&
+    existing.careersCreatedAt === careers.createdAt &&
+    existing.mode === mode
+  ) {
+    return existing;
+  }
+  if ((await runsToday(row.id)) >= DAILY_LIMIT) {
+    throw new AiError("Daily roadmap limit reached", "You've reached today's limit. Please try again tomorrow.", 429);
+  }
+
+  let validated: ValidatedRoadmap | null = null;
+  if (mode === "demo") {
+    validated = validateRoadmap(buildDemoRoadmap(input), input);
+  } else {
+    try {
+      for (let attempt = 0; attempt < 2 && !validated; attempt++) {
+        const raw = await callModel(input);
+        if (raw) validated = validateRoadmap(raw, input);
+        if (!validated) console.warn(`[roadmap] attempt ${attempt + 1} produced no valid result`);
+      }
+    } catch (error) {
+      const aiError = toAiError(error);
+      console.error("[roadmap]", aiError.message);
+      throw aiError;
+    }
+  }
+  if (!validated) throw new AiError("No valid roadmap", "We couldn't build a roadmap for this path. Please try again.", 422);
+
+  const stored: StoredRoadmap = {
+    version: 1,
+    id: randomUUID(),
+    roadmap: validated.roadmap,
+    pathId,
+    pathTitle: input.path.title,
+    hoursPerWeek,
+    mode,
+    careersCreatedAt: careers.createdAt,
+    createdAt: new Date().toISOString(),
+    removedClaims: validated.removedClaims,
+  };
+  await (await getDb())
+    .insert(schema.analyses)
+    .values({ id: randomUUID(), profileId: row.id, kind: KIND, mode, inputHash: `${pathId}:${hoursPerWeek}:${careers.createdAt}`, data: stored, createdAt: stored.createdAt });
+  return stored;
+}

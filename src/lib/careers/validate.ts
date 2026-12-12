@@ -1,17 +1,10 @@
 import { isMinor } from "@/lib/about/schema";
 import { skillId } from "@/lib/skills/schema";
+import { ADULT_ROUTE, cleanText, flaggedText } from "@/lib/guards";
 import { careersSchema, type Careers, type CareersInput, type ModelCareers, type Readiness } from "./schema";
 
-const CAPABILITY_JUDGEMENT =
-  /\b(not suited|unsuited|ill[- ]suited|not cut out|can(?:no|')t (?:do|handle|work|cope|manage|succeed)|cannot (?:do|handle|work|cope|manage|succeed)|unable to|incapable|not capable|lacks? the ability|would struggle|struggle (?:with|to)|wouldn't be good|not good at|bad at|should avoid)\b/i;
-const ENGAGEMENT = /\b(followers|subscribers|likes|view counts?|github stars|engagement|went viral)\b/i;
-/** Specific pay figures would be guesses, so they are not shown. */
-const MONEY = /(₦|\bNGN\b|\$\d|£\d|€\d|\bnaira\b|\bsalar(?:y|ies) (?:of|range)\b|\bearn(?:s|ing)? (?:up to|around|about)\b)/i;
-/** Routes that aren't open to under-16s. */
-const ADULT_ROUTE = /\b(full[- ]time|apply for (?:a |an )?(?:job|role|position)|internships?|graduate (?:scheme|programme)|entry[- ]level (?:job|role)s?)\b/i;
-
-const clean = (t: string) => t.replace(/\s+/g, " ").trim();
-const flagged = (t: string) => CAPABILITY_JUDGEMENT.test(t) || ENGAGEMENT.test(t) || MONEY.test(t);
+const clean = cleanText;
+const flagged = flaggedText;
 
 /** How ready someone is, from how many evidence-backed skills match and how many essential gaps remain. */
 export function readinessFor(matched: number, essentialGaps: number): Readiness {

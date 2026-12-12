@@ -77,6 +77,8 @@ const MIGRATIONS: string[][] = [
        created_at TEXT NOT NULL
      )`,
   ],
+  // Stage 6: ticked roadmap tasks.
+  ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS roadmap_progress JSONB"],
 ];
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
