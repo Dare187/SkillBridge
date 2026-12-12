@@ -7,18 +7,14 @@ import { journeySteps } from "@/lib/journey";
 
 export const metadata: Metadata = { title: "Get started" };
 
-// Placeholder for the journey hub. Stage 2 replaces this with the experience form.
 export default function StartPage() {
   return (
     <Container className="py-16">
       <h1 className="text-3xl font-bold tracking-tight text-navy-900">Your SkillBridge journey</h1>
       <p className="mt-3 max-w-2xl text-muted">
-        You&rsquo;ll go through these steps in order. Your answers are saved as you go.
+        You&rsquo;ll go through these steps in order. Your answers are saved on this device as you go, so you can stop
+        and come back.
       </p>
-      <Notice className="mt-6 max-w-2xl">
-        The experience form and work-preference check are being built next. This page will take you straight into
-        them once they&rsquo;re ready.
-      </Notice>
       <ol className="mt-8 grid max-w-2xl gap-3">
         {journeySteps.map((step, index) => (
           <li key={step.slug}>
@@ -34,8 +30,12 @@ export default function StartPage() {
           </li>
         ))}
       </ol>
-      <ButtonLink href="/" variant="secondary" className="mt-8">
-        Back to home
+      <Notice className="mt-6 max-w-2xl">
+        We only use what you tell us. Don&rsquo;t include private details like your address, ID numbers or health
+        information.
+      </Notice>
+      <ButtonLink href="/experience" size="lg" className="mt-8">
+        Start with your experience
       </ButtonLink>
     </Container>
   );
