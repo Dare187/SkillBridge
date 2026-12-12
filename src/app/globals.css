@@ -3,9 +3,13 @@
 /*
  * SkillBridge design tokens: a warm, earthy palette.
  *
- * Warm neutrals (ivory, sand, beige, paper) dominate. Terracotta marks selection,
- * current steps and key highlights; sage marks growth and completed progress; gold is
- * reserved for small premium accents. Text colours meet WCAG AA on ivory and paper.
+ * Warm neutrals (ivory, sand, beige, paper) dominate. Espresso, a deep chocolate brown,
+ * carries headings and primary actions. Terracotta marks selection, current steps and key
+ * highlights; sage marks growth and completed progress; gold is reserved for small premium
+ * accents. Text colours meet WCAG AA on ivory and paper.
+ *
+ * Every page reads these tokens through Tailwind classes (bg-ivory, text-espresso, ...),
+ * so the whole look is tuned from this file. No component hard-codes a colour.
  */
 @theme {
   /* Surfaces */
@@ -17,6 +21,7 @@
   /* Text and structure */
   --color-espresso: #40332e; /* headings, primary buttons */
   --color-espresso-900: #2a201c; /* footer, deepest text */
+  --color-espresso-800: #352a26; /* primary button hover */
   --color-espresso-700: #5e4e46;
   --color-muted: #6b5b51; /* body copy and supporting text (5.6:1 on ivory) */
   --color-line: #e2d9cf; /* borders */
@@ -43,18 +48,36 @@
   --color-danger: #9b3d2e;
   --color-danger-50: #f6e6e1;
 
-  /* Type */
+  /* Type: Cormorant Garamond for headings, Jost for body text and UI. */
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display-serif), ui-serif, Georgia, serif;
+
+  /* Display type scale for serif headings: text-display-xl ... text-display-sm. */
+  --text-display-xl: clamp(2.75rem, 1.6rem + 4.6vw, 5rem);
+  --text-display-xl--line-height: 1.02;
+  --text-display-xl--letter-spacing: -0.015em;
+  --text-display-lg: clamp(2.5rem, 1.75rem + 3vw, 4rem);
+  --text-display-lg--line-height: 1.05;
+  --text-display-lg--letter-spacing: -0.01em;
+  --text-display-md: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
+  --text-display-md--line-height: 1.1;
+  --text-display-md--letter-spacing: -0.005em;
+  --text-display-sm: 1.75rem;
+  --text-display-sm--line-height: 1.15;
 
   /* Deep terracotta for full-width feature bands that carry light text (4.6:1 with paper). */
   --color-terracotta-deep: #966852;
 
-  /* Shape and depth */
-  --radius-card: 0.875rem;
-  --radius-control: 0.375rem;
-  --shadow-soft: 0 1px 2px rgb(64 51 46 / 0.04), 0 10px 30px -16px rgb(64 51 46 / 0.18);
-  --shadow-lift: 0 2px 4px rgb(64 51 46 / 0.05), 0 18px 40px -18px rgb(64 51 46 / 0.28);
+  /* Shape and depth: soft corners, pill-shaped actions, low warm shadows. */
+  --radius-card: 1rem;
+  --radius-control: 0.625rem; /* inputs, small panels */
+  --radius-pill: 999px; /* buttons, chips */
+  --shadow-soft: 0 1px 2px rgb(64 51 46 / 0.04), 0 12px 32px -18px rgb(64 51 46 / 0.16);
+  --shadow-lift: 0 2px 4px rgb(64 51 46 / 0.05), 0 22px 44px -20px rgb(64 51 46 / 0.26);
+  --shadow-inset: inset 0 1px 2px rgb(64 51 46 / 0.05);
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -65,16 +88,24 @@
   body {
     background: var(--color-ivory);
     color: var(--color-espresso);
-    font-feature-settings: "ss01", "cv11";
+    line-height: 1.6;
+    /* Cormorant defaults to old-style figures; lining figures keep scores and counts level. */
+    font-variant-numeric: lining-nums;
+    text-rendering: optimizeLegibility;
   }
 
-  /* Large headings use the thin display face; smaller headings stay in the sans for readability. */
+  /* Page and section headings use the serif; smaller headings stay in the sans for readability. */
   h1,
   h2 {
     font-family: var(--font-display);
-    font-weight: 400;
-    letter-spacing: 0.005em;
+    font-weight: 500;
+    letter-spacing: -0.005em;
     color: var(--color-espresso);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   h3 {
@@ -97,6 +128,22 @@
 /* Arch frame: the signature shape of the SkillBridge identity (and a nod to a bridge). */
 @utility arch {
   border-radius: 999px 999px var(--radius-card) var(--radius-card);
+}
+
+/* Consistent vertical rhythm for full-width page sections. */
+@utility section-y {
+  padding-block: 4rem;
+  @media (width >= 48rem) {
+    padding-block: 6rem;
+  }
+}
+
+/* Room for the fixed bottom navigation on phones, including the home-indicator area. */
+@utility pb-safe-nav {
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  @media (width >= 64rem) {
+    padding-bottom: 3rem;
+  }
 }
 
 /* Small, widely tracked uppercase label used for navigation, eyebrows and buttons. */
