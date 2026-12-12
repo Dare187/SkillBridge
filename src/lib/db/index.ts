@@ -14,6 +14,16 @@ const MIGRATIONS = [
      preference_answers TEXT,
      preference_result TEXT
    )`,
+  `CREATE TABLE IF NOT EXISTS analyses (
+     id TEXT PRIMARY KEY,
+     profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     mode TEXT NOT NULL,
+     input_hash TEXT NOT NULL,
+     data TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS analyses_profile_kind ON analyses (profile_id, kind, created_at)`,
 ];
 
 type Db = BetterSQLite3Database<typeof schema>;

@@ -87,10 +87,15 @@ export function PreferenceResultView() {
           Edit my experience
         </ButtonLink>
       </div>
-      <Notice tone="gold" className="mt-6">
-        Next up: SkillBridge will analyse your story to find your skills, with evidence for each one. That step is being
-        built now.
-      </Notice>
+      <div className="mt-10 flex flex-col items-start gap-4 rounded-[var(--radius-card)] bg-terracotta-deep p-8 text-paper sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="label-caps text-terracotta-100">Next step</p>
+          <p className="mt-2 font-display text-3xl">Find the skills in your story.</p>
+        </div>
+        <ButtonLink href="/skills" variant="inverse">
+          See my skills
+        </ButtonLink>
+      </div>
     </div>
   );
 }
