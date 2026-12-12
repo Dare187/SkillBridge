@@ -2,8 +2,8 @@
 export const journeySteps = [
   {
     slug: "experience",
-    title: "Share your experience",
-    summary: "Education, paid and unpaid work, hobbies, community roles, achievements and interests.",
+    title: "Tell us about you",
+    summary: "The basics, your education and interests, and the things you've actually done: selling, designing, organising, helping.",
   },
   {
     slug: "preferences",
@@ -23,7 +23,7 @@ export const journeySteps = [
   {
     slug: "careers",
     title: "Discover career paths",
-    summary: "Three paths that fit your skills and preferences, with a suitability score, the gaps to close and how AI is changing the work.",
+    summary: "Two or three paths backed by your skills, with an indicative fit estimate, the gaps to close and how AI is changing the work.",
   },
   {
     slug: "roadmap",

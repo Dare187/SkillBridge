@@ -52,17 +52,17 @@ export default function Home() {
       <section className="overflow-hidden">
         <Container className="relative pb-20 pt-12 text-center sm:pt-16">
           <p className="label-caps text-terracotta-700">Talent discovery for Nigerian youth</p>
-          <div className="relative mx-auto mt-8 flex justify-center">
-            <div className="arch relative h-[340px] w-[250px] overflow-hidden bg-beige sm:h-[440px] sm:w-[330px]">
-              <div aria-hidden className="absolute inset-x-6 top-6 bottom-0 arch border border-paper/70" />
+          <h1 className="mx-auto mt-6 max-w-5xl text-[2.5rem] leading-[1.05] sm:text-6xl lg:text-[4.4rem]">
+            Discover the skills you <span className="text-terracotta-700">already have.</span>
+            <br />
+            Build the future you deserve.
+          </h1>
+          <div className="relative mx-auto mt-10 flex justify-center">
+            <div className="arch relative h-[220px] w-[170px] overflow-hidden bg-beige sm:h-[280px] sm:w-[220px]">
+              <div aria-hidden className="absolute inset-x-5 top-5 bottom-0 arch border border-paper/70" />
               <BridgeMotif />
             </div>
-            <h1 className="absolute inset-x-0 top-[38%] -translate-y-1/2 text-[2.6rem] leading-[1] sm:text-6xl lg:text-[4.6rem]">
-              Discover the skills you <span className="text-terracotta-700">already have.</span>
-              <br />
-              Build the future you deserve.
-            </h1>
-            <Card className="absolute bottom-2 left-0 hidden w-64 p-5 text-left lg:block">
+            <Card className="absolute bottom-2 left-[6%] hidden w-64 p-5 text-left lg:block">
               <Eyebrow className="text-muted">You told us</Eyebrow>
               <p className="mt-3 text-sm leading-relaxed text-espresso-700">&ldquo;I design flyers for my church.&rdquo;</p>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -70,7 +70,7 @@ export default function Home() {
                 <Badge tone="gold">Self-reported</Badge>
               </div>
             </Card>
-            <Card className="absolute bottom-2 right-0 hidden w-64 p-5 text-left lg:block">
+            <Card className="absolute bottom-2 right-[6%] hidden w-64 p-5 text-left lg:block">
               <Eyebrow className="text-muted">Your 90 days</Eyebrow>
               <ol className="mt-4 space-y-3 text-sm">
                 <li className="flex items-center gap-3 text-sage-700"><span className="size-2.5 rounded-full bg-sage" aria-hidden /> Learn</li>

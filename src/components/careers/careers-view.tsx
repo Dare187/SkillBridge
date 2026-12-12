@@ -147,7 +147,7 @@ export function CareersView() {
           <p className="label-caps text-muted">Ready when you are</p>
           <p className="mt-4 font-display text-4xl leading-tight">Let&rsquo;s find your career paths.</p>
           <p className="mt-4 text-sm leading-relaxed text-espresso-700">
-            We&rsquo;ll suggest three realistic roles (fewer if your evidence only supports fewer) that use the skills you already have, with a suitability score, the skills to
+            We&rsquo;ll suggest two or three realistic roles (fewer if your evidence only supports fewer) that use the skills you already have, with a suitability score, the skills to
             build for each, and ways in that suit your age.
           </p>
           <Button size="lg" className="mt-8" onClick={() => run(false)}>

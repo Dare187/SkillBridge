@@ -91,7 +91,10 @@ const listOf = (items: string[]) => (items.length < 2 ? items.join("") : `${item
 
 export function buildDemoCareers(input: CareersInput): ModelCareers {
   const shown = input.skills.filter((s) => s.type !== "inferred");
-  const leading = new Set(input.preferences.dimensions.filter((d) => d.level === "strong" || d.level === "moderate").map((d) => d.key));
+  const leadingDims = input.preferences.dimensions.filter((d) => d.level === "strong" || d.level === "moderate");
+  const leading = new Set(leadingDims.map((d) => d.key));
+  // How strongly the person leans towards the styles a role suits (sum of their averages). Only breaks ties.
+  const styleStrength = (styles: readonly string[]) => leadingDims.filter((d) => styles.includes(d.key)).reduce((n, d) => n + d.average, 0);
   const interests = new Set(input.interests.areas);
 
   const scored = roles
@@ -109,7 +112,7 @@ export function buildDemoCareers(input: CareersInput): ModelCareers {
       (a, b) =>
         b.matched.length - a.matched.length ||
         Number(interests.has(b.role.area)) - Number(interests.has(a.role.area)) ||
-        b.styleMatch.length - a.styleMatch.length,
+        styleStrength(b.role.styles) - styleStrength(a.role.styles),
     )
     .slice(0, 3);
 

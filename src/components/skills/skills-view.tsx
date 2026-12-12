@@ -120,7 +120,7 @@ export function SkillsView() {
             behind it, and you decide which ones to keep. We never add experience you didn&rsquo;t mention.
           </p>
           <Button size="lg" className="mt-8" onClick={() => run(false)}>
-            Find my skills
+            Discover my skills
           </Button>
         </div>
         </div>

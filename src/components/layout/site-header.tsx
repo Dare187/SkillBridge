@@ -91,7 +91,7 @@ export function SiteHeader() {
               })}
             </nav>
           )}
-          {marketing ? <ButtonLink href="/experience">Discover My Skills</ButtonLink> : <span className="lg:hidden" />}
+          {marketing ? <ButtonLink href="/experience" className="whitespace-nowrap"><span className="sm:hidden">Start</span><span className="hidden sm:inline">Discover My Skills</span></ButtonLink> : <span className="lg:hidden" />}
         </Container>
       </header>
       {marketing ? null : (
