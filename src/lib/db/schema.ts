@@ -22,6 +22,7 @@ export const profiles = pgTable("profiles", {
   skillReview: jsonb("skill_review"),
   about: jsonb("about"),
   roadmapProgress: jsonb("roadmap_progress"),
+  projectProof: jsonb("project_proof"),
 });
 
 export type ProfileRow = typeof profiles.$inferSelect;

@@ -1,5 +1,5 @@
 import { ADULT_ROUTE, cleanText as clean, flaggedText as flagged } from "@/lib/guards";
-import { skillId } from "@/lib/skills/schema";
+import { skillResolver } from "@/lib/skill-match";
 import { phaseIds, phaseInfo, roadmapSchema, type ModelRoadmap, type Roadmap, type RoadmapInput } from "./schema";
 
 export type ValidatedRoadmap = { roadmap: Roadmap; removedClaims: number };
@@ -14,19 +14,8 @@ export type ValidatedRoadmap = { roadmap: Roadmap; removedClaims: number };
  */
 export function validateRoadmap(raw: ModelRoadmap, input: RoadmapInput): ValidatedRoadmap | null {
   let removed = 0;
-  const gaps = new Map(input.path.gaps.map((g) => [skillId(g.name), g.name]));
-  const have = new Map(input.haveSkills.map((n) => [skillId(n), n]));
+  const resolveSkill = skillResolver(input.path.gaps.map((g) => g.name), input.haveSkills);
   const under16 = input.ageBand === "under-16";
-
-  const resolveSkill = (name: string): { skill: string; skillKind: "gap" | "have" } | null => {
-    const key = skillId(name);
-    if (gaps.has(key)) return { skill: gaps.get(key)!, skillKind: "gap" };
-    if (have.has(key)) return { skill: have.get(key)!, skillKind: "have" };
-    // Allow a small wording difference at the end, e.g. "Budgeting skills" for "Budgeting".
-    for (const [k, v] of gaps) if (key.startsWith(k) || k.startsWith(key)) return { skill: v, skillKind: "gap" };
-    for (const [k, v] of have) if (key.startsWith(k) || k.startsWith(key)) return { skill: v, skillKind: "have" };
-    return null;
-  };
 
   const phases: Roadmap["phases"] = [];
   for (const phaseId of phaseIds) {

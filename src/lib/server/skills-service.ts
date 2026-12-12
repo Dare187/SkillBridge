@@ -38,7 +38,7 @@ export async function discoveryInput(row: ProfileRow): Promise<DiscoveryInput & 
   const uploads = sharing ? await listUploadRows(row.id) : [];
   const documents = uploads
     .filter((u) => u.extractedText)
-    .map((u) => ({ id: u.id, kind: u.kind as "cv" | "portfolio", name: u.originalName, text: u.extractedText! }));
+    .map((u) => ({ id: u.id, kind: (u.kind === "cv" ? "cv" : "portfolio") as "cv" | "portfolio", name: u.originalName, text: u.extractedText! }));
   const imageFiles = uploads
     .filter((u) => u.mimeType.startsWith("image/") && u.sizeBytes <= MAX_IMAGE_BYTES)
     .map((u) => ({ id: u.id, name: u.originalName, profileId: row.id, mimeType: u.mimeType, sizeBytes: u.sizeBytes }));

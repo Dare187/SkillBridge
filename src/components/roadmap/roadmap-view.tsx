@@ -354,9 +354,15 @@ export function RoadmapView() {
           </Button>
         </div>
       </div>
-      <Notice tone="sage" className="mt-6">
-        Next up: proof-of-work projects you can show employers. That step is being built now.
-      </Notice>
+      <div className="mt-8 flex flex-col items-start gap-4 rounded-[var(--radius-card)] bg-terracotta-deep p-8 text-ivory sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="font-display text-3xl">Turn it into proof.</p>
+          <p className="mt-1 text-sm text-beige">Practical projects for your Build phase, with proof you can show employers.</p>
+        </div>
+        <ButtonLink href="/proof-of-work" variant="inverse">
+          See my projects
+        </ButtonLink>
+      </div>
     </div>
   );
 }

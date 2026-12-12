@@ -16,6 +16,15 @@ export const uploadRules = {
     types: ["pdf", "docx", "png", "jpg", "webp"],
     hint: "PDF, Word or screenshots (PNG, JPG, WebP), up to 4 MB each, 6 files",
   },
+  // Proof for proof-of-work projects. Linked to a project from the projects page.
+  proof: {
+    label: "Proof",
+    maxFiles: 12,
+    maxBytes: 4 * 1024 * 1024,
+    accept: ".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp",
+    types: ["pdf", "png", "jpg", "webp"],
+    hint: "Photos, screenshots or a PDF, up to 4 MB each",
+  },
 } as const;
 
 export type UploadKind = keyof typeof uploadRules;
