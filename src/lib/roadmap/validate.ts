@@ -62,7 +62,16 @@ export function validateRoadmap(raw: ModelRoadmap, input: RoadmapInput): Validat
     const goal = clean(rawPhase.goal);
     const milestone = clean(rawPhase.milestone);
     if (weeks.length < 2 || goal.length < 10 || milestone.length < 10 || flagged(goal) || flagged(milestone)) return null;
-    phases.push({ phase: phaseId, goal: goal.slice(0, 300), milestone: milestone.slice(0, 300), weeks });
+    const successIndicators = (rawPhase.successIndicators ?? [])
+      .map(clean)
+      .filter((t) => {
+        const ok = t.length >= 5 && !flagged(t) && !(under16 && ADULT_ROUTE.test(t));
+        if (!ok) removed++;
+        return ok;
+      })
+      .slice(0, 3)
+      .map((t) => t.slice(0, 200));
+    phases.push({ phase: phaseId, goal: goal.slice(0, 300), milestone: milestone.slice(0, 300), successIndicators, weeks });
   }
 
   let intro = clean(raw.intro).slice(0, 600);

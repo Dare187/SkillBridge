@@ -8,8 +8,9 @@ import { AI_MODEL, AiError, aiMode, anthropic, toAiError } from "@/lib/ai/client
 import { buildDemoRoadmap } from "@/lib/roadmap/demo";
 import { buildRoadmapUserMessage, ROADMAP_SYSTEM_PROMPT } from "@/lib/roadmap/prompt";
 import {
+  allProgressSchema,
   modelRoadmapSchema,
-  roadmapProgressSchema,
+  type AllProgress,
   type HoursPerWeek,
   type ModelRoadmap,
   type RoadmapInput,
@@ -34,38 +35,68 @@ export async function roadmapInput(row: ProfileRow, pathId: string, hoursPerWeek
 }
 
 export async function latestRoadmap(profileId: string): Promise<StoredRoadmap | null> {
-  const [row] = await (await getDb())
+  return (await roadmapsByPath(profileId))[0] ?? null;
+}
+
+/** The latest roadmap for each career path, most recent first. A person can keep one roadmap per path. */
+export async function roadmapsByPath(profileId: string): Promise<StoredRoadmap[]> {
+  const rows = await (await getDb())
     .select()
     .from(schema.analyses)
     .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND)))
     .orderBy(desc(schema.analyses.createdAt))
-    .limit(1);
-  const data = row?.data as StoredRoadmap | undefined;
-  return data?.version === 1 ? data : null;
+    .limit(40);
+  const seen = new Set<string>();
+  const out: StoredRoadmap[] = [];
+  for (const row of rows) {
+    const data = row.data as StoredRoadmap | undefined;
+    if (data?.version !== 1 || seen.has(data.pathId)) continue;
+    seen.add(data.pathId);
+    out.push(data);
+  }
+  return out;
 }
 
-/** Ticked tasks for the current roadmap; progress for an older roadmap is ignored. */
+function allProgress(row: ProfileRow): AllProgress {
+  const parsed = allProgressSchema.safeParse(row.roadmapProgress);
+  return parsed.success ? parsed.data : {};
+}
+
+/** Ticked tasks for one roadmap. */
 export function roadmapProgress(row: ProfileRow, roadmap: StoredRoadmap | null): RoadmapProgress | null {
   if (!roadmap) return null;
-  const parsed = roadmapProgressSchema.safeParse(row.roadmapProgress);
-  return parsed.success && parsed.data.roadmapId === roadmap.id ? parsed.data : { roadmapId: roadmap.id, done: [] };
+  return { roadmapId: roadmap.id, done: allProgress(row)[roadmap.id] ?? [] };
 }
 
-export async function setTaskDone(row: ProfileRow, taskId: string, done: boolean): Promise<RoadmapProgress> {
-  const roadmap = await latestRoadmap(row.id);
+/** How far through each roadmap the person is. */
+export function roadmapSummaries(row: ProfileRow, roadmaps: StoredRoadmap[]) {
+  const progress = allProgress(row);
+  return roadmaps.map((r) => {
+    const ids = r.roadmap.phases.flatMap((p) => p.weeks.flatMap((w) => w.tasks.map((t) => t.id)));
+    const done = new Set(progress[r.id] ?? []);
+    return { id: r.id, pathId: r.pathId, pathTitle: r.pathTitle, hoursPerWeek: r.hoursPerWeek, total: ids.length, done: ids.filter((id) => done.has(id)).length };
+  });
+}
+
+export async function setTaskDone(row: ProfileRow, taskId: string, done: boolean, roadmapId?: string): Promise<RoadmapProgress> {
+  const roadmaps = await roadmapsByPath(row.id);
+  const roadmap = roadmapId ? roadmaps.find((r) => r.id === roadmapId) : roadmaps[0];
   if (!roadmap) throw new AiError("No roadmap", "Make a roadmap first.", 409);
   const known = roadmap.roadmap.phases.some((p) => p.weeks.some((w) => w.tasks.some((t) => t.id === taskId)));
   if (!known) throw new AiError("Unknown task", "That task isn't on your roadmap.", 400);
-  const current = roadmapProgress(row, roadmap)!;
-  const set = new Set(current.done);
+  const all = allProgress(row);
+  const set = new Set(all[roadmap.id] ?? []);
   if (done) set.add(taskId);
   else set.delete(taskId);
-  const progress: RoadmapProgress = { roadmapId: roadmap.id, done: [...set] };
+  // Keep progress only for the roadmaps still in use.
+  const next: AllProgress = {};
+  for (const r of roadmaps) if (all[r.id]?.length) next[r.id] = all[r.id];
+  next[roadmap.id] = [...set];
   await (await getDb())
     .update(schema.profiles)
-    .set({ roadmapProgress: progress, updatedAt: new Date().toISOString() })
+    .set({ roadmapProgress: next, updatedAt: new Date().toISOString() })
     .where(eq(schema.profiles.id, row.id));
-  return progress;
+  return { roadmapId: roadmap.id, done: next[roadmap.id] };
 }
 
 async function runsToday(profileId: string): Promise<number> {
@@ -105,7 +136,7 @@ export async function runRoadmap(
   if (!input) throw new AiError("Unknown path", "That career path isn't in your latest results. Please pick one again.", 400);
 
   const mode = aiMode();
-  const existing = await latestRoadmap(row.id);
+  const existing = (await roadmapsByPath(row.id)).find((r) => r.pathId === pathId);
   if (
     !force &&
     existing &&

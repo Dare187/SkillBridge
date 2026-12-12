@@ -41,6 +41,7 @@ export const modelRoadmapSchema = z.object({
       phase: z.enum(phaseIds),
       goal: z.string(),
       milestone: z.string(),
+      successIndicators: z.array(z.string()),
       weeks: z.array(
         z.object({
           week: z.number(),
@@ -82,6 +83,8 @@ export const roadmapSchema = z.object({
         phase: z.enum(phaseIds),
         goal: z.string().min(10).max(300),
         milestone: z.string().min(10).max(300),
+        /** How the person can tell the phase worked. Added later, so older roadmaps default to none. */
+        successIndicators: z.array(z.string().min(5).max(200)).max(3).default([]),
         weeks: z
           .array(z.object({ week: z.number().int().min(1).max(12), focus: z.string().min(3).max(120), tasks: z.array(taskSchema).min(1).max(3) }))
           .min(2)
@@ -107,11 +110,18 @@ export type StoredRoadmap = {
   removedClaims: number;
 };
 
-/** Ticked tasks, for the current roadmap only. */
+/** Ticked tasks for one roadmap. */
 export const roadmapProgressSchema = z.object({
   roadmapId: z.string(),
   done: z.array(z.string().max(20)).max(60),
 });
 export type RoadmapProgress = z.infer<typeof roadmapProgressSchema>;
 
-export const progressActionSchema = z.object({ taskId: z.string().max(20), done: z.boolean() });
+/** Ticked tasks for every roadmap (one per career path), keyed by roadmap id. Older single-roadmap data is converted. */
+export const allProgressSchema = z.preprocess(
+  (v) => (v && typeof v === "object" && "roadmapId" in v ? { [(v as RoadmapProgress).roadmapId]: (v as RoadmapProgress).done } : v),
+  z.record(z.string().max(64), z.array(z.string().max(20)).max(60)),
+);
+export type AllProgress = Record<string, string[]>;
+
+export const progressActionSchema = z.object({ roadmapId: z.string().max(64).optional(), taskId: z.string().max(20), done: z.boolean() });
