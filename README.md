@@ -64,6 +64,21 @@ AI runs only on the server (`src/lib/ai/client.ts`, `src/lib/server/skills-servi
 - Age is collected at onboarding (no minimum age). Under-18s need a parent's or guardian's agreement before
   they can upload files or add links (Nigeria Data Protection Act 2023); this is enforced on the server.
 
+## Accounts (sign in and sign up)
+
+- `/signup` and `/login`: email + password (scrypt hashes, no extra service) and, when configured, "Continue with Google".
+- Guests still work without an account. Signing up attaches the browser's guest profile, so progress is kept.
+  Signing in on a device with guest progress: an empty account takes that progress; otherwise the account's
+  own progress opens and the guest progress stays on the device (it returns after signing out).
+- A profile owned by an account opens only for a signed-in browser (httpOnly `sb_session` cookie, 30 days;
+  only a SHA-256 of the token is stored). Five wrong passwords pause sign-in for 15 minutes.
+- Under-18s need a guardian's name and agreement to sign up (recorded as the profile's guardian consent).
+- "Delete my account" on My Profile deletes the profile, the account and its sessions.
+- Google sign-in uses the same `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` as the YouTube connection plus
+  `SKILLBRIDGE_BASE_URL`. Add `<SKILLBRIDGE_BASE_URL>/api/auth/google/callback` to the client's authorised
+  redirect URIs. Without these, the Google button is simply hidden.
+- Not yet: password reset by email (needs an email service).
+
 ## Hosted demo
 
 Free option: **Vercel (Hobby) + Neon Postgres (free)**.
