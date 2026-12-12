@@ -16,6 +16,11 @@ export const journeySteps = [
     summary: "Transferable skills drawn from your own story, each linked to what you told us.",
   },
   {
+    slug: "insights",
+    title: "Bring it together",
+    summary: "Your strengths and how you like to work, combined into directions worth exploring.",
+  },
+  {
     slug: "careers",
     title: "Discover career paths",
     summary: "Two or three paths that fit your skills and preferences, plus the gaps to close.",

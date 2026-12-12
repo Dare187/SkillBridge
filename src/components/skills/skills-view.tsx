@@ -271,9 +271,12 @@ export function SkillsView() {
         </div>
       </div>
 
-      <Notice tone="sage" className="mt-8">
-        Next up: career paths that combine your confirmed skills with how you like to work. That step is being built now.
-      </Notice>
+      <div className="mt-8 flex flex-col gap-4 rounded-[var(--radius-card)] bg-sage-100 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm leading-relaxed text-sage-700">
+          Next: bring your skills together with how you like to work, and see directions worth exploring.
+        </p>
+        <ButtonLink href="/insights">See my combined profile</ButtonLink>
+      </div>
       <p className="mt-6 text-xs leading-relaxed text-muted">
         <Badge tone="neutral" className="mr-2">Key</Badge>
         <strong className="font-semibold">Demonstrated</strong>: shown in work you described, uploaded or connected.{" "}
