@@ -30,27 +30,20 @@ describe("experience schema", () => {
   });
 });
 
-describe("experience readiness", () => {
-  it("is not ready when empty", () => {
-    const r = experienceReadiness(emptyExperience());
-    expect(r.ready).toBe(false);
-    expect(r.problems.map((p) => p.section)).toEqual(["overall", "careerInterests"]);
+describe("story readiness", () => {
+  it("is ready with no stories at all (stories are optional)", () => {
+    expect(experienceReadiness(emptyExperience())).toEqual({ ready: true, problems: [], described: 0 });
   });
 
   it("needs a description for every entry", () => {
     const exp = experienceSchema.parse({
       informalWork: [entry()],
       hobbies: [entry({ id: "e2", title: "Football", description: "Fun" })],
-      careerInterests: { areas: ["Entrepreneurship"] },
     });
     const r = experienceReadiness(exp);
     expect(r.ready).toBe(false);
     expect(r.problems).toHaveLength(1);
     expect(r.problems[0].section).toBe("hobbies");
-  });
-
-  it("is ready with one described entry and an interest", () => {
-    const exp = experienceSchema.parse({ informalWork: [entry()], careerInterests: { notes: "Something with people" } });
-    expect(experienceReadiness(exp)).toEqual({ ready: true, problems: [] });
+    expect(r.described).toBe(1);
   });
 });

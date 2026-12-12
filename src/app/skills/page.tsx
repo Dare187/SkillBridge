@@ -10,8 +10,8 @@ export default function SkillsPage() {
   return (
     <Container className="py-12 sm:py-16">
       <JourneyProgress current="skills" />
-      <PageIntro eyebrow="Skills profile" title="What your story shows.">
-        Transferable skills drawn only from what you told us, each with the evidence behind it.
+      <PageIntro eyebrow="Your skills" title="Here are the skills we've discovered.">
+        Drawn only from what you shared, each with the evidence behind it. You decide which ones go into your profile.
       </PageIntro>
       <div className="mt-12">
         <SkillsView />

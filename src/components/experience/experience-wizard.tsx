@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api-client";
-import { careerInterestAreas, experienceSections, type ExperienceSectionKey } from "@/lib/experience/sections";
+import { experienceSections, type ExperienceSectionKey } from "@/lib/experience/sections";
 import {
   LIMITS,
   type Experience,
@@ -18,17 +18,16 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
 import { cn } from "@/lib/cn";
 
-type Step = { kind: "section"; key: ExperienceSectionKey } | { kind: "interests" } | { kind: "review" };
+type Step = { kind: "section"; key: ExperienceSectionKey } | { kind: "review" };
 
 const steps: Step[] = [
   ...experienceSections.map((s) => ({ kind: "section" as const, key: s.key })),
-  { kind: "interests" },
   { kind: "review" },
 ];
 
 function stepTitle(step: Step) {
   if (step.kind === "section") return experienceSections.find((s) => s.key === step.key)!.title;
-  return step.kind === "interests" ? "Career interests" : "Review";
+  return "Review";
 }
 
 function newEntry(): ExperienceEntry {
@@ -174,11 +173,6 @@ export function ExperienceWizard() {
             onChange={(entries) => updateEntries(step.key, entries)}
             errors={fieldErrors}
           />
-        ) : step.kind === "interests" ? (
-          <InterestsStep
-            value={experience.careerInterests}
-            onChange={(careerInterests) => setExperience({ ...experience, careerInterests })}
-          />
         ) : (
           <ReviewStep experience={experience} problems={readiness.problems} onEdit={(i) => setStepIndex(i)} />
         )}
@@ -190,18 +184,24 @@ export function ExperienceWizard() {
         ) : null}
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-7">
-          <Button variant="secondary" onClick={() => save(stepIndex - 1)} disabled={stepIndex === 0 || saving}>
-            Back
-          </Button>
+          {stepIndex === 0 ? (
+            <Button variant="secondary" onClick={async () => (await save(0)) && router.push("/experience?step=activities")} disabled={saving}>
+              Back to activities
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => save(stepIndex - 1)} disabled={saving}>
+              Back
+            </Button>
+          )}
           {step.kind === "review" ? (
             <Button
               onClick={async () => {
-                if ((await save(stepIndex)) && readiness.ready) router.push("/preferences");
+                if ((await save(stepIndex)) && readiness.ready) router.push("/experience?step=interests");
               }}
               disabled={!readiness.ready}
               loading={saving}
             >
-              {saving ? "Saving…" : "Continue to work preferences"}
+              {saving ? "Saving…" : "Save my stories"}
             </Button>
           ) : (
             <Button onClick={() => save(stepIndex + 1)} loading={saving}>
@@ -316,71 +316,6 @@ function SectionStep({
   );
 }
 
-function InterestsStep({
-  value,
-  onChange,
-}: {
-  value: Experience["careerInterests"];
-  onChange: (v: Experience["careerInterests"]) => void;
-}) {
-  const toggle = (area: (typeof careerInterestAreas)[number]) =>
-    onChange({
-      ...value,
-      areas: value.areas.includes(area) ? value.areas.filter((a) => a !== area) : [...value.areas, area],
-    });
-
-  return (
-    <section aria-labelledby="interests-title">
-      <h2 id="interests-title" className="text-3xl">
-        Career interests
-      </h2>
-      <p className="mt-3 leading-relaxed text-muted">Which areas are you curious about? Pick as many as you like.</p>
-
-      <fieldset className="mt-6">
-        <legend className="sr-only">Career areas</legend>
-        <div className="flex flex-wrap gap-2">
-          {careerInterestAreas.map((area) => {
-            const on = value.areas.includes(area);
-            return (
-              <button
-                key={area}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggle(area)}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors",
-                  on
-                    ? "border-terracotta bg-terracotta-50 text-terracotta-700"
-                    : "border-line bg-paper text-espresso-700 hover:border-line-strong hover:bg-sand",
-                )}
-              >
-                {on ? (
-                  <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
-                    <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                ) : null}
-                {area}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      <div className="mt-8">
-        <Field label="Anything else about the work you'd like to do?" htmlFor="interest-notes" hint="Optional: goals, roles you've heard of, things you definitely don't want.">
-          <Textarea
-            id="interest-notes"
-            value={value.notes}
-            maxLength={LIMITS.interests}
-            placeholder="e.g. I'd love to work with data but I don't want to code all day…"
-            onChange={(e) => onChange({ ...value, notes: e.target.value })}
-          />
-        </Field>
-      </div>
-    </section>
-  );
-}
-
 function ReviewStep({
   experience,
   problems,
@@ -391,14 +326,18 @@ function ReviewStep({
   onEdit: (stepIndex: number) => void;
 }) {
   const stepFor = (section: ReadinessProblem["section"]) =>
-    section === "careerInterests" ? steps.findIndex((s) => s.kind === "interests") : section === "overall" ? 0 : steps.findIndex((s) => s.kind === "section" && s.key === section);
+    section === "careerInterests" || section === "activities" || section === "about" || section === "overall"
+      ? 0
+      : steps.findIndex((s) => s.kind === "section" && s.key === section);
 
   return (
     <section aria-labelledby="review-title">
       <h2 id="review-title" className="text-3xl">
         Review your story
       </h2>
-      <p className="mt-3 leading-relaxed text-muted">We&rsquo;ll only use what you&rsquo;ve written here to find your skills.</p>
+      <p className="mt-3 leading-relaxed text-muted">
+        These stories add detail to the activities you picked. We&rsquo;ll only use what you&rsquo;ve actually written.
+      </p>
 
       {problems.length ? (
         <div className="mt-6 rounded-[var(--radius-control)] border border-gold/40 bg-gold-100 p-5 text-sm text-gold-700">
@@ -416,7 +355,7 @@ function ReviewStep({
         </div>
       ) : (
         <Notice tone="sage" className="mt-6">
-          Looking good. Next, a short check on how you like to work.
+          Looking good. Save your stories and carry on where you left off.
         </Notice>
       )}
 
@@ -444,13 +383,6 @@ function ReviewStep({
             )}
           </Card>
         ))}
-        <Card className="p-5 sm:p-6 md:col-span-2">
-          <h3 className="text-xl">Career interests</h3>
-          <p className="mt-2 text-sm text-muted">
-            {experience.careerInterests.areas.length ? experience.careerInterests.areas.join(", ") : "No areas picked."}
-          </p>
-          {experience.careerInterests.notes ? <p className="mt-1 text-sm text-muted">{experience.careerInterests.notes}</p> : null}
-        </Card>
       </div>
     </section>
   );

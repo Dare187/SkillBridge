@@ -1,0 +1,12 @@
+import { NextResponse } from "next/server";
+import { activityAnswersSchema } from "@/lib/activities/schema";
+import { readJson } from "@/lib/server/http";
+import { getOrCreateProfile, updateProfile } from "@/lib/server/session";
+
+export async function PUT(request: Request) {
+  const { data, error } = await readJson(request, activityAnswersSchema);
+  if (error) return error;
+  const profile = await getOrCreateProfile();
+  updateProfile(profile.id, { activities: data });
+  return NextResponse.json({ activities: data });
+}

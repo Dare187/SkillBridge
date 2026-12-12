@@ -43,13 +43,16 @@ export function emptyExperience(): Experience {
   return experienceSchema.parse({});
 }
 
-export type ReadinessProblem = { section: ExperienceSectionKey | "careerInterests" | "overall"; message: string };
+export type ReadinessProblem = {
+  section: ExperienceSectionKey | "careerInterests" | "activities" | "about" | "overall";
+  message: string;
+};
 
 /**
- * Whether the experience is complete enough to analyse. The AI may only use what the user wrote,
- * so we need real descriptions, not just titles.
+ * Problems in the written stories: every story needs a real description, because the AI may only
+ * use what the person wrote. Stories are optional overall; see `discoveryReadiness`.
  */
-export function experienceReadiness(experience: Experience): { ready: boolean; problems: ReadinessProblem[] } {
+export function experienceReadiness(experience: Experience): { ready: boolean; problems: ReadinessProblem[]; described: number } {
   const problems: ReadinessProblem[] = [];
   let described = 0;
 
@@ -63,13 +66,5 @@ export function experienceReadiness(experience: Experience): { ready: boolean; p
     }
   }
 
-  if (described === 0) {
-    problems.unshift({ section: "overall", message: "Add at least one experience with a short description of what you did." });
-  }
-
-  if (experience.careerInterests.areas.length === 0 && experience.careerInterests.notes.length === 0) {
-    problems.push({ section: "careerInterests", message: "Pick at least one career area or describe what interests you." });
-  }
-
-  return { ready: problems.length === 0, problems };
+  return { ready: problems.length === 0, problems, described };
 }
