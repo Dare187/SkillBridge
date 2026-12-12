@@ -112,7 +112,7 @@ export async function runCareers(row: ProfileRow, { force = false }: { force?: b
     inputHash: hash,
     createdAt: new Date().toISOString(),
     removedClaims: validated.removedClaims,
-    skills: input.skills.map(({ id, name, type, confirmed }) => ({ id, name, type, confirmed })),
+    skills: input.skills.map(({ id, name, type, confirmed, application }) => ({ id, name, type, confirmed, application })),
   };
   await (await getDb())
     .insert(schema.analyses)

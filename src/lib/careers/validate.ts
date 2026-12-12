@@ -128,7 +128,7 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
       futureProofing: one(p.future.futureProofing, 500),
     };
     const suitability = computeSuitability({
-      matched: grounded.map((m) => ({ type: skills.get(m.skillId)!.type as "demonstrated" | "self-reported" })),
+      matched: grounded.map((m) => ({ type: skills.get(m.skillId)!.type as "demonstrated" | "self-reported", application: skills.get(m.skillId)!.application })),
       essentialGaps: gaps.filter((g) => g.importance === "essential").length,
       inInterests: interests.has(p.area),
       hasInterests: interests.size > 0,

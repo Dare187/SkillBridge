@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api-client";
 import { difficultyInfo, gapTypeLabels, gapTypes, readinessInfo } from "@/lib/careers/schema";
 import type { Report } from "@/lib/report/build";
 import { levelLabels } from "@/lib/preferences/scoring";
+import { applicationInfo } from "@/lib/skills/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -194,6 +195,37 @@ export function ReportView() {
             </ul>
           </div>
         ) : null}
+        <h3 className="mt-10 font-display text-3xl">Evidence summary</h3>
+        <p className="mt-1 max-w-3xl text-sm text-muted">What you know, what you&rsquo;ve actually done, and how strongly your evidence supports it.</p>
+        <div className="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-paper">
+          <table data-testid="evidence-summary" className="w-full min-w-[680px] text-left text-sm">
+            <thead className="bg-ivory">
+              <tr>
+                {["Skill", "Source of evidence", "Application level", "Proficiency", "Confidence"].map((h) => (
+                  <th key={h} scope="col" className="label-caps px-4 py-2 font-normal">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="align-top text-espresso-700">
+              {strengths.evidence.map((s) => (
+                <tr key={s.id} className="border-t border-line">
+                  <th scope="row" className="px-4 py-3 font-semibold text-espresso">{s.name}</th>
+                  <td className="px-4 py-3">{s.sources.join("; ")}</td>
+                  <td className="px-4 py-3">
+                    {applicationInfo[s.application].n}. {applicationInfo[s.application].label}
+                  </td>
+                  <td className="px-4 py-3 capitalize">{s.level}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span className="capitalize">{s.confidence}</span>
+                    {s.confidenceScore !== null ? <span className="text-muted"> · {s.confidenceScore}/100</span> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="mt-4 text-xs text-muted">
           &ldquo;Shown&rdquo; means your own examples show it. &ldquo;Self-reported&rdquo; means you told us. &ldquo;Possible&rdquo; is a guess worth testing. None of these are verified by SkillBridge.
         </p>
@@ -219,7 +251,13 @@ export function ReportView() {
                   </p>
                   <p className="mt-3 text-sm text-espresso-700">
                     <span className="font-semibold text-espresso">Skills you bring: </span>
-                    {p.matchedSkills.map((m) => skillName(m.skillId)).filter(Boolean).join(", ")}
+                    {p.matchedSkills
+                      .filter((m) => skillName(m.skillId))
+                      .map((m) => {
+                        const a = report.skillApplications[m.skillId];
+                        return `${skillName(m.skillId)}${a ? ` (${applicationInfo[a].short.toLowerCase()})` : ""}`;
+                      })
+                      .join(", ")}
                   </p>
                   {p.opportunities?.jobTitles.length ? (
                     <p className="mt-3 text-sm text-espresso-700">

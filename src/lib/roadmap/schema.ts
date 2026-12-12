@@ -30,6 +30,8 @@ export type RoadmapInput = {
   path: CareerPath;
   /** Names of the skills the path uses, from the person's profile. */
   haveSkills: string[];
+  /** Of those, skills known in theory or only practised with help: the roadmap adds practical assignments for them. */
+  practiseSkills?: string[];
   hoursPerWeek: HoursPerWeek;
   ageBand: AgeBand | null;
 };

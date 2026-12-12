@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, Sprout } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
 import { gapTypeLabels, readinessInfo, type StoredCareers } from "@/lib/careers/schema";
+import { applicationInfo, applicationOf, type ApplicationLevel } from "@/lib/skills/schema";
 import { CareerDetails, DifficultyBadge, SuitabilityScore } from "./career-details";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -26,6 +27,27 @@ const progressMessages = [
 
 const typeLabel = { demonstrated: "Demonstrated", "self-reported": "Self-reported", inferred: "AI-inferred" } as const;
 const readinessTone = { "strong-start": "sage", "some-groundwork": "gold", "bigger-step": "neutral" } as const;
+
+/** Understood, practised, done on your own, and still to build: kept apart so theory is never shown as proven ability. */
+function SkillBreakdown({ applications, toBuild }: { applications: ApplicationLevel[]; toBuild: number }) {
+  const count = (...levels: ApplicationLevel[]) => applications.filter((a) => levels.includes(a)).length;
+  const rows = [
+    { label: "Done on your own", n: count("independent", "repeated") },
+    { label: "Practised with help", n: count("assisted") },
+    { label: "Understood, not yet practised", n: count("theoretical") },
+    { label: "Still to build", n: toBuild },
+  ];
+  return (
+    <dl data-testid="skill-breakdown" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {rows.map((r) => (
+        <div key={r.label} className="rounded-[var(--radius-control)] bg-ivory px-3 py-2">
+          <dt className="text-xs text-muted">{r.label}</dt>
+          <dd className="font-display text-2xl text-espresso">{r.n}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function CareersView() {
   const [data, setData] = useState<CareersResponse | null>(null);
@@ -195,8 +217,18 @@ export function CareersView() {
                       <CircleCheck className="size-4" aria-hidden /> Skills you already have
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-espresso-700">{p.whyFit}</p>
+                    <SkillBreakdown
+                      applications={p.matchedSkills.map((m) => skillById.get(m.skillId)).filter((s) => !!s).map((s) => applicationOf(s!))}
+                      toBuild={p.gaps.length}
+                    />
                     <ul className="mt-4 space-y-3">
-                      {p.matchedSkills.map((m) => {
+                      {[...p.matchedSkills]
+                        .sort((a, b) => {
+                          const x = skillById.get(a.skillId);
+                          const y = skillById.get(b.skillId);
+                          return (y ? applicationInfo[applicationOf(y)].n : 0) - (x ? applicationInfo[applicationOf(x)].n : 0);
+                        })
+                        .map((m) => {
                         const s = skillById.get(m.skillId);
                         if (!s) return null;
                         return (
@@ -207,6 +239,7 @@ export function CareersView() {
                                 {typeLabel[s.type]}
                                 {s.confirmed ? ", confirmed" : ""}
                               </Badge>
+                              <span className="text-xs font-normal text-muted">{applicationInfo[applicationOf(s)].short}</span>
                             </p>
                             <p className="mt-1 text-sm text-muted">{m.how}</p>
                           </li>

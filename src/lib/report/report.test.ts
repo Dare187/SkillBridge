@@ -28,7 +28,7 @@ const input = (over: Partial<ReportInput> = {}): ReportInput => ({
   ageBand: "18-24",
   experience: emptyExperience(),
   preferences: null,
-  skills: [{ id: "s1", name: "Customer service", category: "Communication and interpersonal", type: "demonstrated", level: "intermediate", confirmed: true, hidden: false, transferableTo: null, explanation: "x" }],
+  skills: [{ id: "s1", name: "Customer service", category: "Communication and interpersonal", type: "demonstrated", level: "intermediate", confirmed: true, hidden: false, transferableTo: null, explanation: "x", application: "independent", confidence: "medium", confidenceScore: 55, sources: ["Informal work: Shop"] }],
   insights: null,
   careers: null,
   roadmaps: [],

@@ -3,7 +3,7 @@ import type { AgeBand } from "@/lib/about/schema";
 import { careerInterestAreas } from "@/lib/experience/sections";
 import { dimensions, type DimensionKey, type SettingKey } from "@/lib/preferences/questions";
 import type { PreferenceLevel } from "@/lib/preferences/scoring";
-import type { SkillLevel, SkillType } from "@/lib/skills/schema";
+import type { ApplicationLevel, SkillLevel, SkillType } from "@/lib/skills/schema";
 import { modelTraitsSchema, traitProfileSchema } from "@/lib/traits/schema";
 
 /**
@@ -26,6 +26,7 @@ export type InsightsInput = {
     addedByYou: boolean;
     explanation: string;
     level?: SkillLevel;
+    application?: ApplicationLevel;
   }>;
   preferences: {
     dimensions: Array<{ key: DimensionKey; label: string; average: number; level: PreferenceLevel; summary: string }>;

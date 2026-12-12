@@ -17,6 +17,7 @@ Rules:
 - Age: under 16, only school, clubs, home, family business and volunteering, never job or internship applications, and never "apply" tasks; 16 to 17, clubs, free courses, volunteering or supervised part-time work; 18 to 24, internships, apprenticeships, entry-level roles or freelancing; 25 and over, how their experience transfers, including career change.
 - goal for each phase: one sentence. milestone: one sentence on what they will have achieved by the end of the phase. successIndicators: one to three measurable signs the phase worked (for example "You can build a simple budget without help" or "Two people have used your project and given feedback").
 - In the build phase, plan at least two practical projects or assignments that simulate real workplace tasks, preferably solving an actual problem for someone, and say in the task detail how to judge whether the work is good.
+- skills_to_put_into_practice lists skills the person understands or has only practised with help. The path needs them in practice, so include a practical assignment for each (up to three), where they use the skill on their own on a real task and keep something that shows it. Never treat them as proven.
 - Ninety days builds a credible foundation, not expertise: never imply it makes someone an expert or qualified for every role.
 - intro: two sentences, simple, clear and encouraging, realistic and honest.
 - Never invent experience or qualifications they don't have. Never state pay figures. Never say someone cannot do something.
@@ -32,6 +33,9 @@ export function buildRoadmapUserMessage(input: RoadmapInput): string {
     "<skills_they_have>",
     JSON.stringify(input.haveSkills),
     "</skills_they_have>",
+    "<skills_to_put_into_practice>",
+    JSON.stringify(input.practiseSkills ?? []),
+    "</skills_to_put_into_practice>",
     "<skill_gaps>",
     JSON.stringify(path.gaps.map((g) => ({ name: g.name, importance: g.importance, why: g.why, howToBuild: g.howToBuild })), null, 2),
     "</skill_gaps>",

@@ -1,4 +1,4 @@
-import { skillAnalysisSchema, skillId, type Confidence, type ModelSkillAnalysis, type SkillAnalysis, type SkillType } from "./schema";
+import { applicationInfo, confidenceBand, skillAnalysisSchema, skillId, type ApplicationLevel, type Confidence, type ModelSkillAnalysis, type SkillAnalysis, type SkillType } from "./schema";
 import type { EvidenceSource } from "./sources";
 
 const normalise = (s: string) =>
@@ -24,15 +24,41 @@ export function quoteAppearsIn(quote: string, text: string): boolean {
 const ENGAGEMENT = /\b(followers|subscribers|likes|view counts?|github stars|engagement|went viral)\b/i;
 
 const rank: Record<Confidence, number> = { low: 0, medium: 1, high: 2 };
-const cap = (c: Confidence, max: Confidence): Confidence => (rank[c] > rank[max] ? max : c);
+
+const capApp = (a: ApplicationLevel, max: ApplicationLevel): ApplicationLevel => (applicationInfo[a].n > applicationInfo[max].n ? max : a);
+/** The activity card a source belongs to ("activity:selling", "answer:selling.how", "note:selling"), if any. */
+const activityOf = (sourceId: string) => /^(?:activity|answer|note):([a-z]+)/.exec(sourceId)?.[1] ?? null;
+
+/**
+ * 0–100 evidence confidence, from the quality, specificity and consistency of the evidence, not from how
+ * impressive the skill sounds. Self-reported labels alone never score high.
+ */
+export function confidenceScore(
+  type: SkillType,
+  application: ApplicationLevel,
+  evidence: Array<{ sourceId: string; quote: string }>,
+  byId: Map<string, EvidenceSource>,
+): number {
+  const distinct = new Set(evidence.map((e) => e.sourceId)).size;
+  const concrete = evidence.filter((e) => byId.get(e.sourceId)?.concrete).length;
+  let score = { demonstrated: 45, "self-reported": 25, inferred: 10 }[type];
+  score += Math.min(20, (evidence.length - 1) * 10);
+  if (distinct >= 2) score += 10;
+  if (concrete >= 2) score += 10;
+  if (evidence.some((e) => e.quote.length >= 40)) score += 5;
+  score += { theoretical: 0, assisted: 0, independent: 5, repeated: 10 }[application];
+  const max = { demonstrated: 95, "self-reported": 55, inferred: 30 }[type];
+  return Math.max(5, Math.min(max, score));
+}
 
 /**
  * Apply SkillBridge's rules to a model response before anything is shown:
  * - every piece of evidence must cite a real source and, for text sources, quote words that are actually in it
  * - skills without valid evidence are removed (we never show unsupported claims)
  * - "demonstrated" needs concrete evidence (a story, document or screenshot); otherwise it becomes "self-reported"
- * - confidence follows the evidence: self-reported skills are at most "medium", inferred skills "low",
- *   and "high" needs at least two separate pieces of evidence
+ * - how it was applied (theory, with help, on their own, repeatedly) is capped by the evidence and their own answers
+ * - confidence is a 0–100 score from the evidence: self-reported tops out at 55 (medium), inferred at 30 (low),
+ *   and high (70+) needs demonstrated work with more than one piece of evidence
  * - duplicates are merged by name
  * Returns null if nothing trustworthy remains.
  */
@@ -81,10 +107,23 @@ export function validateSkillAnalysis(
     let type: SkillType = skill.type;
     if (type === "demonstrated" && !concrete) type = "self-reported";
 
-    let confidence = skill.confidence;
-    if (type === "self-reported") confidence = cap(confidence, "medium");
-    if (type === "inferred") confidence = "low";
-    if (confidence === "high" && new Set(evidence.map((e) => e.sourceId)).size < 2) confidence = "medium";
+    // How it was applied follows the evidence and the person's own answers about it.
+    const distinctSources = new Set(evidence.map((e) => e.sourceId)).size;
+    let application: ApplicationLevel = skill.application;
+    if (type === "inferred") application = "theoretical";
+    if (application === "repeated" && (type !== "demonstrated" || distinctSources < 2)) application = "independent";
+    const acts = [...new Set(evidence.map((e) => activityOf(e.sourceId)))];
+    if (acts.length === 1 && acts[0] && evidence.every((e) => activityOf(e.sourceId) === acts[0])) {
+      // Only backed by one activity card: respect what the person said about how they did it.
+      const how = byId.get(`answer:${acts[0]}.how`)?.text ?? "";
+      if (/learned about it/i.test(how)) application = "theoretical";
+      else if (/with help/i.test(how)) application = capApp(application, "assisted");
+      else if (!how) application = capApp(application, "assisted");
+    }
+
+    // Confidence is a 0–100 score from the evidence; High / Medium / Low is its band.
+    const score = confidenceScore(type, application, evidence, byId);
+    const confidence = confidenceBand(score);
 
     // Levels follow the evidence: inferred skills are beginner, self-reported ones at most intermediate,
     // and "advanced" needs demonstrated work backed by two separate sources.
@@ -103,6 +142,8 @@ export function validateSkillAnalysis(
       explanation: skill.explanation.trim().slice(0, 500),
       confidence,
       level,
+      application,
+      confidenceScore: score,
       evidence,
       nextStep: nextStep.length >= 5 ? nextStep.slice(0, 240) : null,
       hidden: skill.hidden,
@@ -112,7 +153,7 @@ export function validateSkillAnalysis(
   }
 
   const order: Record<SkillType, number> = { demonstrated: 0, "self-reported": 1, inferred: 2 };
-  skills.sort((a, b) => order[a.type] - order[b.type] || rank[b.confidence] - rank[a.confidence]);
+  skills.sort((a, b) => order[a.type] - order[b.type] || (b.confidenceScore ?? 0) - (a.confidenceScore ?? 0) || rank[b.confidence] - rank[a.confidence]);
 
   const moreInfoRequests = raw.moreInfoRequests
     .map((q) => q.trim())

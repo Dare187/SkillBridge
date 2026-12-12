@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { careerInterestAreas } from "@/lib/experience/sections";
 import type { InsightsInput } from "@/lib/insights/schema";
-import type { SkillType } from "@/lib/skills/schema";
+import type { ApplicationLevel, SkillType } from "@/lib/skills/schema";
 import { suitabilitySchema } from "./suitability";
 
 /**
@@ -143,7 +143,7 @@ export type StoredCareers = {
   inputHash: string;
   createdAt: string;
   removedClaims: number;
-  skills: Array<{ id: string; name: string; type: SkillType; confirmed: boolean }>;
+  skills: Array<{ id: string; name: string; type: SkillType; confirmed: boolean; application?: ApplicationLevel }>;
 };
 
 export const readinessInfo: Record<Readiness, { label: string; detail: string }> = {

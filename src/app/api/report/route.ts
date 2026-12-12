@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { allProgressSchema } from "@/lib/roadmap/schema";
 import { buildReport } from "@/lib/report/build";
-import { profileSkills } from "@/lib/skills/schema";
+import { applicationOf, profileSkills } from "@/lib/skills/schema";
 import { hasProof, projectProofSchema } from "@/lib/proof/schema";
 import { latestCareers } from "@/lib/server/careers-service";
 import { latestInsights } from "@/lib/server/insights-service";
@@ -36,6 +36,10 @@ export async function GET() {
     hidden: s.hidden,
     transferableTo: s.transferableTo,
     explanation: s.explanation,
+    application: applicationOf(s),
+    confidence: s.confidence,
+    confidenceScore: s.confidenceScore ?? null,
+    sources: s.evidence.length ? [...new Set(s.evidence.map((e) => e.label))].slice(0, 3) : ["You added this yourself"],
   }));
   const progress = allProgressSchema.safeParse(row.roadmapProgress);
   const proof = projectProofSchema.safeParse(row.projectProof);

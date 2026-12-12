@@ -17,6 +17,7 @@ export function buildDemoRoadmap(input: RoadmapInput): ModelRoadmap {
   const [main, extra] = split(h);
   const gaps = [...path.gaps].sort((a, b) => (a.importance === b.importance ? 0 : a.importance === "essential" ? -1 : 1));
   const have = input.haveSkills;
+  const practise = (input.practiseSkills ?? []).slice(0, 3);
   const gapAt = (i: number) => gaps[i % Math.max(gaps.length, 1)];
   const haveAt = (i: number) => have[i % Math.max(have.length, 1)];
   const skillFor = (i: number) => (gaps.length ? gapAt(i).name : haveAt(i));
@@ -84,7 +85,9 @@ export function buildDemoRoadmap(input: RoadmapInput): ModelRoadmap {
       focus: steps.title,
       tasks: pair(
         { ...steps, kind: i === 3 ? "share" : "build", hours: main },
-        { title: "Write down what you did", detail: "Take photos or screenshots and write a few lines about what you did and what you learned.", kind: "share", hours: extra, skill: steps.skill, output: "Photos and notes for your proof of work" },
+        practise[i]
+          ? { title: `Put ${practise[i].toLowerCase()} into practice`, detail: `You know about ${practise[i].toLowerCase()}; now use it on your own in this project and note what you did without help.`, kind: "practise", hours: extra, skill: practise[i], output: `A real example of ${practise[i].toLowerCase()} done on your own` }
+          : { title: "Write down what you did", detail: "Take photos or screenshots and write a few lines about what you did and what you learned.", kind: "share", hours: extra, skill: steps.skill, output: "Photos and notes for your proof of work" },
       ),
     };
   });

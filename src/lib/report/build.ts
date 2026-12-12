@@ -9,7 +9,7 @@ import type { Experience } from "@/lib/experience/schema";
 import type { StoredInsights } from "@/lib/insights/schema";
 import type { PreferenceResult } from "@/lib/preferences/scoring";
 import type { StoredRoadmap } from "@/lib/roadmap/schema";
-import { skillCategories, type SkillLevel, type SkillType } from "@/lib/skills/schema";
+import { applicationInfo, skillCategories, type ApplicationLevel, type Confidence, type SkillLevel, type SkillType } from "@/lib/skills/schema";
 
 export type ReportSkill = {
   id: string;
@@ -21,6 +21,11 @@ export type ReportSkill = {
   hidden: boolean;
   transferableTo: string | null;
   explanation: string;
+  application: ApplicationLevel;
+  confidence: Confidence;
+  confidenceScore: number | null;
+  /** Where the evidence came from, e.g. "Informal work: Family shop". */
+  sources: string[];
 };
 
 export type ReportInput = {
@@ -123,6 +128,10 @@ export function buildReport(input: ReportInput) {
       themes: input.insights?.insights.strengths ?? [],
       byCategory,
       transferable: input.skills.filter((s) => s.transferableTo || s.hidden).slice(0, 8),
+      /** Every skill, strongest evidence first: what they know, what they can do, and how sure we are. */
+      evidence: [...input.skills].sort(
+        (a, b) => applicationInfo[b.application].n - applicationInfo[a.application].n || (b.confidenceScore ?? 0) - (a.confidenceScore ?? 0),
+      ),
     },
     careers: paths,
     careersIntro: input.careers?.careers.intro ?? null,
@@ -130,6 +139,7 @@ export function buildReport(input: ReportInput) {
     startingPoint: start ? { pathId: start.path.id, title: start.path.title, reasons: start.reasons } : null,
     nextSteps: nextSteps(input, start?.path ?? null),
     skillNames: Object.fromEntries(input.skills.map((s) => [s.id, s.name])),
+    skillApplications: Object.fromEntries(input.skills.map((s) => [s.id, s.application])) as Record<string, ApplicationLevel>,
     mode: input.careers?.mode ?? input.insights?.mode ?? null,
     missing: [
       ...(input.skills.length ? [] : ["skills"]),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { activityIds, followUpIndex, getActivity } from "./catalog";
+import { activityIds, followUpIndex, followUpShown, getActivity } from "./catalog";
 
 export const NOTE_MAX = 300;
 
@@ -43,7 +43,7 @@ export function activitySources(value: ActivityAnswers): Array<{ id: string; kin
     sources.push({ id: `activity:${id}`, kind: "activity", label: "Selected activity", text: `${activity.label}.` });
     for (const q of activity.followUps) {
       const picked = value.answers[q.id];
-      if (!picked?.length) continue;
+      if (!picked?.length || !followUpShown(q, value.answers)) continue;
       const labels = q.options.filter((opt) => picked.includes(opt.id)).map((opt) => opt.label);
       sources.push({ id: `answer:${q.id}`, kind: "answer", label: `${activity.short}: follow-up answer`, text: `${q.prompt} ${labels.join(", ")}.` });
     }

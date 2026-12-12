@@ -18,6 +18,7 @@ import {
   type StoredRoadmap,
 } from "@/lib/roadmap/schema";
 import { validateRoadmap, type ValidatedRoadmap } from "@/lib/roadmap/validate";
+import { applicationOf } from "@/lib/skills/schema";
 import { latestCareers } from "./careers-service";
 import { profileAbout } from "./profile-view";
 
@@ -29,9 +30,11 @@ export async function roadmapInput(row: ProfileRow, pathId: string, hoursPerWeek
   const careers = await latestCareers(row.id);
   const path = careers?.careers.paths.find((p) => p.id === pathId);
   if (!careers || !path) return null;
-  const names = new Map(careers.skills.map((s) => [s.id, s.name]));
-  const haveSkills = path.matchedSkills.map((m) => names.get(m.skillId)).filter((n): n is string => !!n);
-  return { path, haveSkills, hoursPerWeek, ageBand: profileAbout(row).ageBand };
+  const byId = new Map(careers.skills.map((s) => [s.id, s]));
+  const matched = path.matchedSkills.map((m) => byId.get(m.skillId)).filter((s) => !!s);
+  const haveSkills = matched.map((s) => s!.name);
+  const practiseSkills = matched.filter((s) => ["theoretical", "assisted"].includes(applicationOf(s!))).map((s) => s!.name);
+  return { path, haveSkills, practiseSkills, hoursPerWeek, ageBand: profileAbout(row).ageBand };
 }
 
 export async function latestRoadmap(profileId: string): Promise<StoredRoadmap | null> {

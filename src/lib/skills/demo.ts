@@ -87,6 +87,8 @@ export function buildDemoAnalysis(sources: EvidenceSource[]): ModelSkillAnalysis
       confidence: evidence.length >= 2 ? "high" : "medium",
       // Demo rules only see short descriptions, so they never claim more than intermediate.
       level: demonstrated && evidence.length >= 2 ? "intermediate" : "beginner",
+      // Written stories describe doing the work; repeated use needs more than one separate source.
+      application: demonstrated ? (new Set(evidence.map((e) => e.sourceId)).size >= 2 ? "repeated" : "independent") : "assisted",
       evidence: evidence.map(({ sourceId, quote }) => ({ sourceId, quote })),
       nextStep: nextStep(demonstrated),
       // A skill is "hidden" when the person never named it: we found it in what they described.

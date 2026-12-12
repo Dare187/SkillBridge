@@ -1,3 +1,4 @@
+import type { ApplicationLevel } from "@/lib/skills/schema";
 import { z } from "zod";
 
 /**
@@ -40,7 +41,7 @@ export function suitabilityTotal(parts: Suitability["parts"]): number {
 
 export type SuitabilityEvidence = {
   /** Matched skills the person has shown or reported. */
-  matched: Array<{ type: "demonstrated" | "self-reported" }>;
+  matched: Array<{ type: "demonstrated" | "self-reported"; application?: ApplicationLevel }>;
   essentialGaps: number;
   inInterests: boolean;
   hasInterests: boolean;
@@ -49,13 +50,26 @@ export type SuitabilityEvidence = {
 
 export function computeSuitability(e: SuitabilityEvidence): Suitability {
   const m = e.matched.length;
-  const d = e.matched.filter((x) => x.type === "demonstrated").length;
+  // Experience counts how skills were actually used: theory alone adds little, repeated use the most.
+  const used = e.matched.map((x) => x.application ?? (x.type === "demonstrated" ? "independent" : "theoretical"));
+  const weight = { theoretical: 0.25, assisted: 0.75, independent: 1.5, repeated: 2 } as const;
+  const d = used.filter((a) => a === "independent" || a === "repeated").length;
+  const theory = used.filter((a) => a === "theoretical").length;
   const aiPart = (score: number, note: string, fallback: string) =>
     score >= 1 ? { score: clamp(score), note: note || fallback, insufficient: false } : { score: 3, note: "Not enough information yet, so a middle score was used.", insufficient: true };
   const parts: Suitability["parts"] = [
     { key: "personality", ...aiPart(e.ai.personality, e.ai.personalityReason, "Based on how you said you like to work.") },
     { key: "skills", score: clamp(1 + (4 * m) / Math.max(1, m + e.essentialGaps)), note: `${m} matching skill${m === 1 ? "" : "s"}, ${e.essentialGaps} essential to build.`, insufficient: false },
-    { key: "experience", score: clamp(1 + Math.min(4, d * 1.5 + (m - d) * 0.5)), note: d ? `${d} of these shown in real work.` : "Your matching skills are self-reported so far.", insufficient: false },
+    {
+      key: "experience",
+      score: clamp(1 + Math.min(4, used.reduce((sum, a) => sum + weight[a], 0))),
+      note: d
+        ? `${d} of these done on your own${theory ? `, ${theory} known in theory only` : ""}.`
+        : theory === m
+          ? "Your matching skills are known in theory so far, not yet shown in practice."
+          : "Your matching skills have been practised with help so far.",
+      insufficient: false,
+    },
     e.hasInterests
       ? { key: "interests", score: e.inInterests ? 5 : 2, note: e.inInterests ? "You said you're interested in this area." : "Not one of the areas you picked, but worth a look.", insufficient: false }
       : { key: "interests", score: 3, note: "You haven't picked interest areas yet, so a middle score was used.", insufficient: true },

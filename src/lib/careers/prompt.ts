@@ -15,7 +15,7 @@ ${Object.entries(dimensions)
 
 Rules:
 - Each path is a specific, recognisable role or kind of work (for example "Customer service representative", "Social media assistant" or "Bookkeeping assistant"), realistic in Nigeria and suited to the person's age range.
-- Build every path on the person's skills. matchedSkills lists the ids of skills the path uses, each with one short sentence on how it applies. At least one must be demonstrated or self-reported; AI-inferred skills alone are not enough.
+- Build every path on the person's skills. matchedSkills lists the ids of skills the path uses, each with one short sentence on how it applies. At least one must be demonstrated or self-reported; AI-inferred skills alone are not enough. Each skill has an application level: "theoretical" (understood, not yet used), "assisted" (practised with help), "independent" (done on their own) or "repeated" (done across several situations). Never present theoretical knowledge as proven ability: in "how", say plainly when a skill is understood but not yet practised, and when the path needs that skill in practice, add a "practical-experience" gap for putting it to work.
 - Use preferences to choose and rank among the paths their skills support: prefer roles whose working style matches strong and moderate preferences. Never treat a preference as a skill, never say or imply someone cannot do or should avoid a kind of work because of a preference, and never leave out a path their skills support just because of a preference. styleFit: one or two sentences on how the role fits how they like to work, or how they could shape it to fit.
 - Career interests say what they want to explore: include at least one path in an interest area if their skills support it, but interests are not evidence of skill.
 - gaps: two to five skills the role needs that the person does not have yet. Never list a skill they already have. Mark each "essential" (needed to start) or "helpful" (useful later). why: one sentence on why the role needs it. howToBuild: one practical, free or low-cost way to build it, suited to their age (for example a free online course, practising on a real task, volunteering or a small project). Do not name paid courses or specific brands.
@@ -39,6 +39,7 @@ export function buildCareersUserMessage(input: CareersInput): string {
     name: s.name,
     category: s.category,
     type: s.type,
+    application: s.application ?? null,
     confirmed: s.confirmed,
     explanation: s.explanation,
   }));

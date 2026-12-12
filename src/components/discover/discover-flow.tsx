@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, PenLine } from "lucide-react";
-import { activities as catalog, getActivity } from "@/lib/activities/catalog";
+import { activities as catalog, followUpShown, getActivity } from "@/lib/activities/catalog";
 import type { About, AgeBand } from "@/lib/about/schema";
 import { NOTE_MAX, type ActivityAnswers } from "@/lib/activities/schema";
 import type { Experience } from "@/lib/experience/schema";
@@ -367,7 +367,7 @@ function DetailsStep({
       </p>
 
       <div className="mt-8 space-y-8">
-        {activity.followUps.map((q) => (
+        {activity.followUps.filter((q) => followUpShown(q, answers.answers)).map((q) => (
           <OptionChips
             key={q.id}
             question={q}

@@ -51,6 +51,7 @@ const skill = (over: Partial<RawSkill>): RawSkill => ({
   explanation: "You served customers at the stall every day.",
   confidence: "medium",
   level: "intermediate",
+  application: "independent",
   evidence: [{ sourceId: "entry:e1", quote: "served customers" }],
   nextStep: "Ask a regular customer for a short written reference.",
   hidden: false,
@@ -228,5 +229,39 @@ describe("profileSkills", () => {
     const out = profileSkills(analysis, { sales: { status: "removed" }, "customer-service": { status: "confirmed", name: "Customer care" } });
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ name: "Customer care", confirmed: true, editedByYou: true });
+  });
+});
+
+describe("application level and confidence score", () => {
+  const src = (id: string, text: string, concrete = false) => ({ id, kind: (id.split(":")[0] as "entry"), label: id, text, concrete });
+  const cardSources = (how: string) => [src("activity:events", "I organise events."), src("answer:events.how", `How did you do it? ${how}.`)];
+  const raw = (over: Partial<RawSkill>) => ({ summary: "A summary.", skills: [skill(over)], moreInfoRequests: [], skillsToDevelop: [], careerApplications: [] });
+
+  it("keeps a skill the person has only learned about at theory", () => {
+    const out = validateSkillAnalysis(
+      raw({ name: "Event planning", type: "self-reported", application: "independent", evidence: [{ sourceId: "activity:events", quote: "I organise events" }] }),
+      cardSources("I've learned about it, not done it yet"),
+    )!;
+    expect(out.analysis.skills[0].application).toBe("theoretical");
+    expect(out.analysis.skills[0].confidence).toBe("low");
+  });
+
+  it("caps help-only use at assisted and never lets a ticked card score high", () => {
+    const out = validateSkillAnalysis(
+      raw({ name: "Event planning", type: "self-reported", application: "repeated", confidence: "high", evidence: [{ sourceId: "activity:events", quote: "I organise events" }] }),
+      cardSources("With help or guidance"),
+    )!;
+    expect(out.analysis.skills[0].application).toBe("assisted");
+    expect(out.analysis.skills[0].confidenceScore!).toBeLessThan(40);
+  });
+
+  it("needs two separate sources of shown work for repeated use, and scores it higher", () => {
+    const sources = [src("entry:e1", "Ran the stall and served customers every day for two years", true), src("entry:e2", "Served customers at the church shop on Sundays", true)];
+    const two = validateSkillAnalysis(raw({ application: "repeated", evidence: [{ sourceId: "entry:e1", quote: "served customers every day" }, { sourceId: "entry:e2", quote: "Served customers at the church shop" }] }), sources)!;
+    const one = validateSkillAnalysis(raw({ application: "repeated", evidence: [{ sourceId: "entry:e1", quote: "served customers every day" }] }), sources)!;
+    expect(two.analysis.skills[0].application).toBe("repeated");
+    expect(one.analysis.skills[0].application).toBe("independent");
+    expect(two.analysis.skills[0].confidenceScore!).toBeGreaterThan(one.analysis.skills[0].confidenceScore!);
+    expect(two.analysis.skills[0].confidence).toBe("high");
   });
 });

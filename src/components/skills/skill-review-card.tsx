@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ShieldCheck, CircleCheck, FileText, Image as ImageIcon, Link2, ListChecks, MousePointerClick, PenLine, Pencil, Trash2 } from "lucide-react";
-import type { Confidence, IdentifiedSkill, SkillDecision, SkillType } from "@/lib/skills/schema";
+import { applicationInfo, applicationOf, type Confidence, type IdentifiedSkill, type SkillDecision, type SkillType } from "@/lib/skills/schema";
 import type { SourceKind } from "@/lib/skills/sources";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ const confidenceInfo: Record<Confidence, { label: string; dots: number }> = {
   low: { label: "Low confidence", dots: 1 },
 };
 
-export function ConfidenceMeter({ level }: { level: Confidence }) {
+export function ConfidenceMeter({ level, score }: { level: Confidence; score?: number | null }) {
   const { label, dots } = confidenceInfo[level];
   return (
     <span className="inline-flex items-center gap-2 text-xs font-medium text-sage-700">
@@ -26,6 +26,7 @@ export function ConfidenceMeter({ level }: { level: Confidence }) {
         ))}
       </span>
       {label}
+      {score !== null && score !== undefined ? <span className="text-muted">· {score}/100</span> : null}
     </span>
   );
 }
@@ -107,12 +108,15 @@ export function SkillReviewCard({
         </div>
         <div className="flex flex-col items-end gap-2">
           <Badge tone={addedByYou ? "terracotta" : type.tone}>{addedByYou ? "Added by you" : type.label}</Badge>
-          {addedByYou ? null : <ConfidenceMeter level={skill.confidence} />}
+          {addedByYou ? null : <ConfidenceMeter level={skill.confidence} score={skill.confidenceScore} />}
           {addedByYou ? null : (
             <span className="text-xs capitalize text-muted" title="How developed this looks from your evidence. Informal or first-time use is never marked advanced.">
               {skill.level ?? "beginner"} level
             </span>
           )}
+          <span data-application={applicationOf(skill)} className="text-xs text-muted" title={applicationInfo[applicationOf(skill)].detail}>
+            {applicationInfo[applicationOf(skill)].label}
+          </span>
         </div>
       </div>
 
