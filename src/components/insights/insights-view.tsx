@@ -268,9 +268,10 @@ export function InsightsView() {
         </div>
       </div>
 
-      <Notice tone="sage" className="mt-8">
-        Next up: specific career paths for these directions, with the skill gaps to close. That step is being built now.
-      </Notice>
+      <div className="mt-8 flex flex-col gap-4 rounded-[var(--radius-card)] bg-sage-100 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm leading-relaxed text-sage-700">Next: specific career paths, with the skills to build for each.</p>
+        <ButtonLink href="/careers">See my career paths</ButtonLink>
+      </div>
     </div>
   );
 }
