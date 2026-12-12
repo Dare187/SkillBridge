@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, Sprout } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
-import { readinessInfo, type StoredCareers } from "@/lib/careers/schema";
+import { gapTypeLabels, readinessInfo, type StoredCareers } from "@/lib/careers/schema";
+import { CareerDetails, DifficultyBadge, SuitabilityScore } from "./career-details";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -123,7 +124,7 @@ export function CareersView() {
           <p className="label-caps text-muted">Ready when you are</p>
           <p className="mt-4 font-display text-4xl leading-tight">Let&rsquo;s find your career paths.</p>
           <p className="mt-4 text-sm leading-relaxed text-espresso-700">
-            We&rsquo;ll suggest two or three realistic roles that use the skills you already have, show the skills to
+            We&rsquo;ll suggest three realistic roles (fewer if your evidence only supports fewer) that use the skills you already have, with a suitability score, the skills to
             build for each, and ways in that suit your age.
           </p>
           <Button size="lg" className="mt-8" onClick={() => run(false)}>
@@ -180,9 +181,13 @@ export function CareersView() {
                     <Badge tone={readinessTone[p.readiness]} title={readinessInfo[p.readiness].detail}>
                       {readinessInfo[p.readiness].label}
                     </Badge>
+                    <DifficultyBadge path={p} />
                   </div>
                 </div>
-                <p className="mt-4 max-w-3xl leading-relaxed text-espresso-700">{p.summary}</p>
+                <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
+                  <p className="max-w-3xl leading-relaxed text-espresso-700">{p.summary}</p>
+                  <SuitabilityScore path={p} />
+                </div>
 
                 <div className="mt-8 grid gap-8 lg:grid-cols-2">
                   <section aria-label="Skills you already have">
@@ -223,6 +228,7 @@ export function CareersView() {
                               <Badge tone={g.importance === "essential" ? "terracotta" : "neutral"}>
                                 {g.importance === "essential" ? "Needed to start" : "Helpful later"}
                               </Badge>
+                              <span className="text-xs font-normal text-muted">{gapTypeLabels[g.type]}</span>
                             </p>
                             <p className="mt-1 text-sm text-muted">{g.why}</p>
                             <p className="mt-2 text-sm text-espresso-700">
@@ -252,6 +258,7 @@ export function CareersView() {
                     </ul>
                   </div>
                 </div>
+                <CareerDetails path={p} />
               </Card>
             </li>
           );

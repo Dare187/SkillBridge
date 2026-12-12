@@ -17,12 +17,18 @@ const path: CareerPath = {
     { skillId: "record-keeping", how: "Logging customer issues." },
   ],
   gaps: [
-    { name: "Basic digital skills", importance: "essential", why: "You'll use email and spreadsheets.", howToBuild: "Take a free online spreadsheet course." },
-    { name: "Written communication", importance: "helpful", why: "You'll answer customers by email.", howToBuild: "Practise writing short, polite replies." },
+    { name: "Basic digital skills", importance: "essential", type: "technical", why: "You'll use email and spreadsheets.", howToBuild: "Take a free online spreadsheet course." },
+    { name: "Written communication", importance: "helpful", type: "technical", why: "You'll answer customers by email.", howToBuild: "Practise writing short, polite replies." },
   ],
   entryRoutes: ["Apply for entry-level roles in shops and call centres."],
   readiness: "strong-start",
   matchesInterest: false,
+  responsibilities: [],
+  industries: [],
+  difficulty: null,
+  opportunities: null,
+  suitability: null,
+  future: null,
 };
 
 const input = (over: Partial<RoadmapInput> = {}): RoadmapInput => ({

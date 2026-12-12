@@ -39,8 +39,15 @@ const path = (over: Partial<RawPath> = {}): RawPath => ({
     { skillId: "customer-service", how: "Core of the job." },
     { skillId: "record-keeping", how: "Logging customer issues." },
   ],
-  gaps: [{ name: "Basic digital skills", importance: "essential", why: "You'll use email and spreadsheets.", howToBuild: "Take a free online spreadsheet course." }],
+  gaps: [{ name: "Basic digital skills", importance: "essential", type: "technical", why: "You'll use email and spreadsheets.", howToBuild: "Take a free online spreadsheet course." }],
   entryRoutes: ["Apply for entry-level roles in shops and call centres."],
+  responsibilities: ["Answer customer questions"],
+  industries: ["Retail", "Telecoms"],
+  difficulty: "low",
+  difficultyReason: "You already serve customers.",
+  opportunities: { jobTitles: ["Customer service representative"], progression: "Team lead.", independentWork: "Remote support roles." },
+  fit: { personality: 4, personalityReason: "You like working with people.", education: 0, educationReason: "", opportunity: 4, opportunityReason: "Steady demand." },
+  future: { lasting: ["Handling difficult conversations"], automation: ["Simple repeated questions"], emerging: ["Working with AI chat tools"], futureProofing: "Get good at the cases AI passes on to people." },
   ...over,
 });
 const raw = (paths: RawPath[], intro = "Here are paths your skills point to."): ModelCareers => ({ intro, paths });
@@ -61,7 +68,7 @@ describe("validateCareers", () => {
   });
 
   it("never lists a skill the person already has as a gap", () => {
-    const out = validateCareers(raw([path({ gaps: [{ name: "Customer service", importance: "essential", why: "Needed every day.", howToBuild: "Practise with customers." }] })]), input())!;
+    const out = validateCareers(raw([path({ gaps: [{ name: "Customer service", importance: "essential", type: "technical", why: "Needed every day.", howToBuild: "Practise with customers." }] })]), input())!;
     expect(out.careers.paths[0].gaps).toEqual([]);
   });
 
@@ -70,7 +77,7 @@ describe("validateCareers", () => {
       raw([
         path({ title: "Data analyst", styleFit: "You're not suited to this because you prefer people." }),
         path({ title: "Influencer", whyFit: "You have 10,000 followers so you'd do well." }),
-        path({ gaps: [{ name: "Excel", importance: "essential", why: "Analysts earn up to ₦300,000 with it.", howToBuild: "Free course." }] }),
+        path({ gaps: [{ name: "Excel", importance: "essential", type: "technical", why: "Analysts earn up to ₦300,000 with it.", howToBuild: "Free course." }] }),
       ]),
       input(),
     )!;
@@ -126,5 +133,51 @@ describe("careers prompt", () => {
     expect(msg).toContain('"id": "customer-service"');
     expect(msg).toContain("Customer support");
     expect(msg).toContain("<age_range>18-24</age_range>");
+  });
+});
+
+describe("career engine fields", () => {
+  it("computes the suitability score from evidence, rounded to the nearest 5", () => {
+    const out = validateCareers(raw([path()]), input())!;
+    const s = out.careers.paths[0].suitability!;
+    expect(s.total % 5).toBe(0);
+    expect(s.parts.map((p) => p.key)).toEqual(["personality", "skills", "experience", "interests", "education", "opportunity"]);
+    expect(s.parts.find((p) => p.key === "education")).toMatchObject({ score: 3, insufficient: true });
+    // Two demonstrated skills and one essential gap.
+    expect(s.parts.find((p) => p.key === "experience")!.score).toBe(4);
+    expect(s.parts.find((p) => p.key === "interests")).toMatchObject({ score: 2, insufficient: false });
+  });
+
+  it("gives an interest-area path a higher score than the same path outside it", () => {
+    const inArea = validateCareers(raw([path({ area: "Finance and accounting" })]), input())!.careers.paths[0].suitability!.total;
+    const outArea = validateCareers(raw([path()]), input())!.careers.paths[0].suitability!.total;
+    expect(inArea).toBeGreaterThan(outArea);
+  });
+
+  it("never rates difficulty easier than the evidence shows, but lets the AI make it harder", () => {
+    const easy = validateCareers(raw([path({ matchedSkills: [{ skillId: "selling", how: "Selling goods." }], gaps: [], difficulty: "low" })]), input())!;
+    expect(easy.careers.paths[0].difficulty!.level).toBe("moderate");
+    const hard = validateCareers(raw([path({ difficulty: "high", difficultyReason: "Most roles ask for a recognised qualification." })]), input())!;
+    expect(hard.careers.paths[0].difficulty).toEqual({ level: "high", reason: "Most roles ask for a recognised qualification." });
+  });
+
+  it("removes doom and guarantee claims from the future-of-work section", () => {
+    const out = validateCareers(
+      raw([path({ future: { lasting: ["Empathy", "This job will disappear by 2030"], automation: ["Routine data entry"], emerging: ["AI literacy"], futureProofing: "This guarantees you a job for life." } })]),
+      input(),
+    )!;
+    const f = out.careers.paths[0].future!;
+    expect(f.lasting).toEqual(["Empathy"]);
+    expect(f.futureProofing).toBe("");
+  });
+
+  it("demo careers fill every new field", () => {
+    const out = validateCareers(buildDemoCareers(input()), input())!;
+    for (const p of out.careers.paths) {
+      expect(p.suitability!.total).toBeGreaterThan(0);
+      expect(p.difficulty).not.toBeNull();
+      expect(p.responsibilities.length).toBeGreaterThan(0);
+      for (const g of p.gaps) expect(g.type).toBeTruthy();
+    }
   });
 });
