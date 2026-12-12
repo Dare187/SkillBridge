@@ -8,6 +8,8 @@ build practical proof of work.
 
 - Next.js (App Router) + TypeScript
 - Tailwind CSS v4 with a navy / blue / white design system (`src/app/globals.css`)
+- SQLite (better-sqlite3 + Drizzle ORM) for profiles; anonymous visitors are identified by an httpOnly cookie
+- Zod validates every request body (and, from Stage 3, every AI response)
 - AI calls run only on the server; API keys are never sent to the browser
 
 ## Getting started
@@ -18,22 +20,28 @@ cp .env.example .env.local   # add your keys (needed from Stage 3)
 npm run dev                  # http://localhost:3000
 ```
 
-Checks: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
+Checks: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+The database file is created automatically at `data/skillbridge.db` (override with `DATABASE_PATH`).
 
 ## Project structure
 
 ```
 src/
-  app/                 routes (landing page, /start, error and 404 pages)
+  app/                 pages (/, /start, /experience, /preferences, /preferences/result) and API routes
+  app/api/profile/     GET profile; PUT experience; PUT preferences (scored on the server)
   components/ui/       shared design-system components (Button, Card, Badge, status states)
   components/layout/   header, footer, logo
-  lib/                 shared helpers and the journey definition
+  lib/experience/      experience sections config + validation + readiness rules
+  lib/preferences/     work-preference questions + deterministic scoring
+  lib/db/              SQLite schema and connection
+  lib/server/          server-only helpers (session cookie, JSON parsing)
 ```
 
 ## Build stages
 
 1. ✅ Project foundation and landing page
-2. Experience collection and work-preference assessment
+2. ✅ Experience collection and work-preference assessment
 3. AI skill identification and evidence
 4. Combined preference and skills analysis
 5. Career recommendations and skill gaps
