@@ -24,7 +24,7 @@ export async function getOrCreateProfile() {
   if (existing) return existing;
 
   const now = new Date().toISOString();
-  const row = { id: randomUUID(), createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null };
+  const row = { id: randomUUID(), createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null, savedOpportunities: null };
   await (await getDb()).insert(schema.profiles).values(row);
 
   (await cookies()).set(COOKIE, row.id, {
