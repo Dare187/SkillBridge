@@ -8,7 +8,7 @@ import { opportunitiesFor } from "@/lib/server/opportunities-service";
 import { profileAbout } from "@/lib/server/profile-view";
 import { latestProjects, proofFor } from "@/lib/server/proof-service";
 import { roadmapProgress, roadmapsByPath, roadmapSummaries } from "@/lib/server/roadmap-service";
-import { briefly, completionSteps, encouragement, roadmapFocus } from "@/lib/dashboard/summary";
+import { briefly, completionSteps, dashboardOpportunity, encouragement, roadmapFocus } from "@/lib/dashboard/summary";
 import { typeInfo } from "@/lib/opportunities/catalogue";
 import { findProfile } from "@/lib/server/session";
 import { latestSkillAnalysis, skillReview } from "@/lib/server/skills-service";
@@ -89,18 +89,7 @@ export async function GET() {
     completion: completionSteps(journey),
     encouragement: encouragement({ ...journey, roadmapDone: !!roadmap[0] && roadmap[0].done >= roadmap[0].total }),
     projects: (projects?.projects.projects ?? []).map((p) => ({ id: p.id, title: p.title, level: p.level, hours: p.hours, status: proof[p.id]?.status ?? "not-started" })),
-    // Every catalogue listing is a sample until a real feed is connected; a listing without an application link is labelled as one.
-    opportunities: opportunities.items.slice(0, 3).map((o) => ({
-      id: o.id,
-      type: o.type,
-      typeLabel: typeInfo[o.type].label,
-      title: o.title,
-      org: o.org,
-      location: o.location,
-      format: o.format,
-      reason: o.reasons[0]?.text ?? null,
-      sample: !o.applyUrl,
-    })),
+    opportunities: opportunities.items.slice(0, 3).map((o) => dashboardOpportunity(o, typeInfo[o.type].label)),
   });
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Roadmap } from "@/lib/roadmap/schema";
-import { briefly, completionSteps, encouragement, roadmapFocus } from "./summary";
+import { catalogue } from "@/lib/opportunities/catalogue";
+import { briefly, COMPLETION_NOTE, completionLabel, completionSteps, dashboardOpportunity, encouragement, roadmapFocus } from "./summary";
 
 const task = (id: string) => ({ id, title: `Task ${id}`, detail: "Some detail here.", kind: "learn" as const, hours: 2, skill: "Sales", skillKind: "gap" as const, output: "A note" });
 const roadmap: Roadmap = {
@@ -59,5 +60,29 @@ describe("briefly", () => {
     const out = briefly("word ".repeat(60).trim() + ".", 40);
     expect(out.length).toBeLessThanOrEqual(41);
     expect(out.endsWith("…")).toBe(true);
+  });
+});
+
+describe("completion wording", () => {
+  it("names the SkillBridge journey steps, not skills or employability", () => {
+    expect(completionLabel(3, 8)).toBe("3 of 8 SkillBridge journey steps complete");
+    expect(COMPLETION_NOTE).toMatch(/journey/);
+    expect(COMPLETION_NOTE).toMatch(/isn't a measure of your skills or employability/);
+  });
+});
+
+describe("dashboardOpportunity", () => {
+  const listing = { ...catalogue[0], reasons: [{ text: "Uses your sales skills" }] };
+
+  it("labels every catalogue listing a sample", () => {
+    for (const o of catalogue) expect(dashboardOpportunity({ ...o, reasons: [] }, "Type").sample).toBe(true);
+  });
+
+  it("still labels it a sample when it has an application link", () => {
+    expect(dashboardOpportunity({ ...listing, applyUrl: "https://example.com/apply" }, "Church").sample).toBe(true);
+  });
+
+  it("keeps the first match reason", () => {
+    expect(dashboardOpportunity(listing, "Church").reason).toBe("Uses your sales skills");
   });
 });

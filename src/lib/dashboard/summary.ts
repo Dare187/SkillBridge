@@ -74,3 +74,43 @@ export function briefly(text: string, max = 160): string {
   const cut = first.slice(0, max);
   return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "")}…`;
 }
+
+/**
+ * What the completion ring measures: progress through the eight SkillBridge journey steps.
+ * It says nothing about skill level or employability.
+ */
+export const COMPLETION_NOTE = "Steps of the SkillBridge journey you've completed. This isn't a measure of your skills or employability.";
+
+export function completionLabel(done: number, total: number): string {
+  return `${done} of ${total} SkillBridge journey steps complete`;
+}
+
+type CatalogueListing = {
+  id: string;
+  type: string;
+  title: string;
+  org: string;
+  location: string;
+  format: string;
+  reasons: Array<{ text: string }>;
+  applyUrl?: string | null;
+};
+
+/**
+ * A matched listing as the dashboard shows it. Every listing comes from the built-in sample catalogue,
+ * so it is always labelled a sample, even if it carries an application link, until a genuine external
+ * opportunity feed is connected.
+ */
+export function dashboardOpportunity(o: CatalogueListing, typeLabel: string) {
+  return {
+    id: o.id,
+    type: o.type,
+    typeLabel,
+    title: o.title,
+    org: o.org,
+    location: o.location,
+    format: o.format,
+    reason: o.reasons[0]?.text ?? null,
+    sample: true as const,
+  };
+}

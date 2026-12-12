@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, Eyebrow } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
+import { COMPLETION_NOTE, completionLabel } from "@/lib/dashboard/summary";
+import { SAMPLE_NOTICE } from "@/lib/opportunities/catalogue";
 
 type ProofStatus = "not-started" | "in-progress" | "done";
 
@@ -43,7 +45,7 @@ type Dashboard =
       completion: Array<{ id: string; label: string; done: boolean; href: string }>;
       encouragement: string;
       projects: Array<{ id: string; title: string; level: string; hours: number; status: ProofStatus }>;
-      opportunities: Array<{ id: string; type: string; typeLabel: string; title: string; org: string; location: string; format: string; reason: string | null; sample: boolean }>;
+      opportunities: Array<{ id: string; type: string; typeLabel: string; title: string; org: string; location: string; format: string; reason: string | null; sample: true }>;
     };
 
 type Started = Extract<Dashboard, { started: true }>;
@@ -101,12 +103,12 @@ function NewVisitor() {
           <div className="flex items-center gap-5">
             <CompletionRing done={0} total={8} />
             <div>
-              <p className="font-display text-2xl">Your profile</p>
-              <p className="mt-1 text-sm text-muted">0 of 8 steps complete</p>
+              <p className="font-display text-2xl">Journey progress</p>
+              <p className="mt-1 text-sm text-muted">{completionLabel(0, 8)}</p>
             </div>
           </div>
           <p className="mt-5 border-t border-line pt-5 text-sm leading-relaxed text-espresso-700">
-            Your skills, career paths, roadmap and projects will appear here as you go. Everything comes from what you share.
+            {COMPLETION_NOTE} Your skills, career paths, roadmap and projects will appear here as you go. Everything comes from what you share.
           </p>
         </Card>
       </div>
@@ -140,13 +142,12 @@ function StartedDashboard({ data }: { data: Started }) {
           <div className="flex items-center gap-5">
             <CompletionRing done={done} total={data.completion.length} />
             <div className="min-w-0">
-              <p className="font-display text-2xl leading-tight">Profile progress</p>
-              <p className="mt-1 text-sm text-muted">
-                {done} of {data.completion.length} steps complete
-              </p>
+              <p className="font-display text-2xl leading-tight">Journey progress</p>
+              <p className="mt-1 text-sm text-muted">{completionLabel(done, data.completion.length)}</p>
             </div>
           </div>
-          <ol className="mt-4 flex gap-1" aria-label="Journey steps">
+          <p className="mt-3 text-xs leading-relaxed text-muted">{COMPLETION_NOTE}</p>
+          <ol className="mt-3 flex gap-1" aria-label="SkillBridge journey steps">
             {data.completion.map((s) => (
               <li key={s.id} className={cn("h-1 flex-1 rounded-full", s.done ? "bg-sage" : "bg-beige")} title={s.label}>
                 <span className="sr-only">
@@ -274,7 +275,9 @@ function StartedDashboard({ data }: { data: Started }) {
                   <li key={o.id} className={cn("flex flex-col rounded-[var(--radius-control)] border border-line bg-ivory/60 p-4", i > 1 && "max-sm:hidden")}>
                     <div className="flex flex-wrap gap-1.5">
                       <Badge tone="neutral">{o.typeLabel}</Badge>
-                      {o.sample ? <Badge tone="gold">Sample</Badge> : null}
+                      <Badge tone="gold" title={SAMPLE_NOTICE}>
+                        Sample
+                      </Badge>
                     </div>
                     <h3 className="mt-3 text-sm font-medium leading-snug text-espresso">{o.title}</h3>
                     <p className="mt-1 text-xs text-muted">
@@ -420,7 +423,7 @@ function CompletionRing({ done, total }: { done: number; total: number }) {
   const r = 30;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative size-20 shrink-0" role="img" aria-label={`Profile ${pct}% complete`}>
+    <div className="relative size-20 shrink-0" role="img" aria-label={`${completionLabel(done, total)} (${pct}%)`}>
       <svg viewBox="0 0 72 72" className="size-full -rotate-90" aria-hidden>
         <circle cx="36" cy="36" r={r} fill="none" strokeWidth="5" className="stroke-beige" />
         <circle cx="36" cy="36" r={r} fill="none" strokeWidth="5" strokeLinecap="round" className="stroke-sage transition-[stroke-dashoffset] duration-700" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} />
