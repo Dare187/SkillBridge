@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-ink placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 aria-invalid:border-danger-600";
+  "w-full rounded-[var(--radius-control)] border border-line bg-paper px-4 py-3 text-espresso shadow-[inset_0_1px_2px_rgb(64_51_46/0.04)] transition-colors placeholder:text-taupe-700/70 hover:border-line-strong focus:border-terracotta focus:outline-none focus:ring-4 focus:ring-terracotta-100 aria-invalid:border-danger aria-invalid:ring-danger-50";
 
 export function Field({
   label,
@@ -18,13 +18,13 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-navy-900">
+    <div className="space-y-2">
+      <label htmlFor={htmlFor} className="block text-sm font-semibold text-espresso">
         {label}
       </label>
       {children}
       {error ? (
-        <p className="text-sm text-danger-600" id={`${htmlFor}-error`}>
+        <p className="text-sm font-medium text-danger" id={`${htmlFor}-error`}>
           {error}
         </p>
       ) : hint ? (
@@ -39,5 +39,5 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea className={cn(control, "min-h-28 resize-y", className)} {...props} />;
+  return <textarea className={cn(control, "min-h-32 resize-y leading-relaxed", className)} {...props} />;
 }

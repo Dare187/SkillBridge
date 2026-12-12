@@ -1,22 +1,21 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
-type Tone = "brand" | "inverse" | "navy" | "success" | "warning" | "neutral";
+type Tone = "terracotta" | "sage" | "gold" | "neutral" | "inverse";
 
 const tones: Record<Tone, string> = {
-  brand: "bg-brand-50 text-brand-700 ring-brand-200",
-  inverse: "bg-white/10 text-brand-100 ring-white/20",
-  navy: "bg-navy-900 text-white ring-navy-900",
-  success: "bg-success-50 text-success-600 ring-success-600/20",
-  warning: "bg-warning-50 text-warning-600 ring-warning-600/20",
-  neutral: "bg-navy-50 text-muted ring-line",
+  terracotta: "bg-terracotta-50 text-terracotta-700 ring-terracotta-100",
+  sage: "bg-sage-100 text-sage-700 ring-sage/30",
+  gold: "bg-gold-100 text-gold-700 ring-gold/30",
+  neutral: "bg-sand text-muted ring-line",
+  inverse: "bg-paper/10 text-ivory ring-paper/25",
 };
 
-export function Badge({ tone = "brand", className, ...props }: ComponentProps<"span"> & { tone?: Tone }) {
+export function Badge({ tone = "terracotta", className, ...props }: ComponentProps<"span"> & { tone?: Tone }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset",
+        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset",
         tones[tone],
         className,
       )}

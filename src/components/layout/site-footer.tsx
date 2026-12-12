@@ -3,14 +3,17 @@ import { Logo } from "./logo";
 
 export function SiteFooter() {
   return (
-    <footer className="bg-navy-950 py-10 text-sm text-navy-100">
-      <Container className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-        <Logo inverse />
-        <p className="max-w-xl text-navy-100/80">
+    <footer className="bg-espresso-900 py-12 text-sm text-beige">
+      <Container className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
+        <div className="space-y-3">
+          <Logo inverse />
+          <p className="text-taupe">Career discovery, grounded in your own story.</p>
+        </div>
+        <p className="max-w-md leading-relaxed text-beige/80">
           SkillBridge offers career guidance, not a clinical or scientifically validated assessment. Suggestions are
           based only on what you share with us.
         </p>
-        <p className="text-navy-100/60">© SkillBridge</p>
+        <p className="text-taupe">© SkillBridge</p>
       </Container>
     </footer>
   );
