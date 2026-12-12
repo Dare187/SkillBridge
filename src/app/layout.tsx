@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
-import { Fraunces, Manrope } from "next/font/google";
+import { Italiana, Jost } from "next/font/google";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import "./globals.css";
 
-const display = Fraunces({
+// Thin, high-contrast display face for headlines (used at large sizes only).
+const display = Italiana({
   variable: "--font-display-serif",
   subsets: ["latin"],
-  axes: ["opsz", "SOFT"],
-  style: ["normal", "italic"],
+  weight: "400",
 });
 
-const body = Manrope({
+// Clean geometric sans for body text, labels and UI.
+const body = Jost({
   variable: "--font-body",
   subsets: ["latin"],
 });

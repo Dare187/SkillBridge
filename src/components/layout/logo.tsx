@@ -13,7 +13,7 @@ export function Logo({ inverse = false }: { inverse?: boolean }) {
           className={inverse ? "stroke-espresso" : "stroke-ivory"}
         />
       </svg>
-      <span className={`font-display text-xl font-medium tracking-tight ${inverse ? "text-ivory" : "text-espresso"}`}>
+      <span className={`font-display text-2xl tracking-[0.04em] ${inverse ? "text-ivory" : "text-espresso"}`}>
         SkillBridge
       </span>
     </Link>

@@ -106,7 +106,7 @@ export function PreferenceQuiz() {
         <fieldset>
           <Eyebrow className="mb-3">{q.kind === "scale" ? "Choose where you sit" : "Pick one"}</Eyebrow>
           <legend className="sr-only">{q.prompt}</legend>
-          <p className="font-display text-2xl leading-snug text-espresso sm:text-[1.75rem]" aria-hidden>
+          <p className="font-display text-[1.9rem] leading-tight text-espresso sm:text-[2.25rem]" aria-hidden>
             {q.prompt}
           </p>
 
@@ -114,10 +114,10 @@ export function PreferenceQuiz() {
             <>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <p className="rounded-[var(--radius-control)] border border-line bg-ivory p-4 text-sm leading-relaxed text-espresso-700">
-                  <span className="mr-1 font-display text-base italic text-terracotta-700">A</span> {q.a}
+                  <span className="mr-1.5 font-display text-lg text-terracotta-700">A</span> {q.a}
                 </p>
                 <p className="rounded-[var(--radius-control)] border border-line bg-ivory p-4 text-sm leading-relaxed text-espresso-700">
-                  <span className="mr-1 font-display text-base italic text-terracotta-700">B</span> {q.b}
+                  <span className="mr-1.5 font-display text-lg text-terracotta-700">B</span> {q.b}
                 </p>
               </div>
               <div className="mt-6 grid grid-cols-5 gap-1 sm:gap-2" role="radiogroup" aria-label="Your answer">

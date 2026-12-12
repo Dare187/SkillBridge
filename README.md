@@ -7,7 +7,7 @@ build practical proof of work.
 ## Stack
 
 - Next.js (App Router) + TypeScript
-- Tailwind CSS v4 with an earthy design system (ivory, beige, terracotta, espresso, sage, gold) defined as tokens in `src/app/globals.css`; Fraunces for headings, Manrope for body text
+- Tailwind CSS v4 with an earthy design system (ivory, beige, terracotta, espresso, sage, gold) defined as tokens in `src/app/globals.css`; Italiana (thin display) for large headings, Jost for body text; arch frames as the signature shape
 - SQLite (better-sqlite3 + Drizzle ORM) for profiles; anonymous visitors are identified by an httpOnly cookie
 - Zod validates every request body (and, from Stage 3, every AI response)
 - AI calls run only on the server; API keys are never sent to the browser

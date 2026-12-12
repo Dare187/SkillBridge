@@ -242,8 +242,8 @@ function SectionStep({
           return (
             <Card key={entry.id} className="space-y-4">
               <div className="flex items-center justify-between">
-                <p className="font-display text-lg text-espresso">
-                  <span className="italic text-terracotta-700">{String(i + 1).padStart(2, "0")}</span>{" "}
+                <p className="font-medium text-espresso">
+                  <span className="mr-1 font-display text-xl text-terracotta-700">{String(i + 1).padStart(2, "0")}</span>{" "}
                   {entry.title.trim() || section.title}
                 </p>
                 <button
@@ -440,7 +440,7 @@ function ReviewStep({
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm italic text-taupe-700">Nothing added.</p>
+              <p className="mt-2 text-sm text-taupe-700">Nothing added.</p>
             )}
           </Card>
         ))}
