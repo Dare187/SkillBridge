@@ -12,5 +12,5 @@ export function Card({ className, ...props }: ComponentProps<"div">) {
 
 /** Small uppercase label used above headings and inside cards. */
 export function Eyebrow({ className, ...props }: ComponentProps<"p">) {
-  return <p className={cn("text-xs font-semibold uppercase tracking-[0.14em] text-terracotta-700", className)} {...props} />;
+  return <p className={cn("label-caps text-terracotta-700", className)} {...props} />;
 }

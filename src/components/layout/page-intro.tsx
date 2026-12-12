@@ -6,7 +6,7 @@ export function PageIntro({ eyebrow, title, children }: { eyebrow?: string; titl
   return (
     <header className="max-w-2xl">
       {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-      <h1 className="mt-3 text-4xl leading-tight sm:text-5xl">{title}</h1>
+      <h1 className="mt-4 text-5xl leading-[1.05] sm:text-6xl">{title}</h1>
       {children ? <div className="mt-4 text-lg leading-relaxed text-muted">{children}</div> : null}
     </header>
   );

@@ -14,7 +14,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-line/80 bg-ivory/85 backdrop-blur-md">
       <Container className="flex h-18 items-center justify-between gap-4">
         <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-8 text-sm font-medium text-muted md:flex">
+        <nav aria-label="Main" className="label-caps hidden items-center gap-9 text-espresso-700 md:flex">
           {nav.map((item) => (
             <Link key={item.href} href={item.href} className="transition-colors hover:text-espresso">
               {item.label}

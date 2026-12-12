@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "accent" | "secondary" | "ghost" | "inverse";
+type Variant = "primary" | "accent" | "secondary" | "ghost" | "inverse" | "outlineInverse";
 type Size = "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-semibold tracking-tight transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-out active:translate-y-px disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-medium uppercase tracking-[0.14em] transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-out active:translate-y-px disabled:pointer-events-none disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
   // Deep espresso: the main action on light surfaces.
@@ -17,12 +17,14 @@ const variants: Record<Variant, string> = {
   secondary: "border border-line-strong bg-paper text-espresso hover:border-taupe-700 hover:bg-beige/40",
   ghost: "text-espresso-700 hover:bg-beige/60 hover:text-espresso",
   // For dark (espresso) or terracotta backgrounds.
-  inverse: "bg-ivory text-espresso hover:bg-paper",
+  inverse: "bg-paper text-terracotta-700 hover:bg-ivory",
+  // Outlined in light text, for dark or terracotta backgrounds.
+  outlineInverse: "border border-paper/80 text-paper hover:bg-paper/10",
 };
 
 const sizes: Record<Size, string> = {
-  md: "h-11 px-5 text-sm",
-  lg: "h-13 px-7 text-[0.95rem]",
+  md: "h-11 px-5 text-xs",
+  lg: "h-13 px-8 text-[0.8rem]",
 };
 
 type StyleProps = { variant?: Variant; size?: Size };

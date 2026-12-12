@@ -49,8 +49,8 @@ export function PreferenceResultView() {
       </Notice>
 
       <div className="mt-8 rounded-[var(--radius-card)] bg-espresso p-7 text-ivory sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">Preferred setting</p>
-        <p className="mt-2 font-display text-2xl leading-snug sm:text-3xl">{result.setting.label}</p>
+        <p className="label-caps text-terracotta">Preferred setting</p>
+        <p className="mt-3 font-display text-3xl leading-snug sm:text-4xl">{result.setting.label}</p>
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -60,7 +60,7 @@ export function PreferenceResultView() {
           return (
             <Card key={d.key} className="flex flex-col p-6 sm:last:col-span-2">
               <Eyebrow className="text-muted">{d.label}</Eyebrow>
-              <p className="mt-2 font-display text-xl text-espresso">{d.summary}</p>
+              <p className="mt-2 text-lg font-medium text-espresso">{d.summary}</p>
               <div className="mt-auto pt-6">
                 <div className="relative h-1.5 rounded-full bg-beige" aria-hidden>
                   <span className="absolute left-1/2 top-1/2 h-3 w-px -translate-y-1/2 bg-line-strong" />
