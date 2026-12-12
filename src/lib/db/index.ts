@@ -81,6 +81,8 @@ const MIGRATIONS: string[][] = [
   ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS roadmap_progress JSONB"],
   // Stage 7: the person's own proof for each project.
   ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS project_proof JSONB"],
+  // Stage 8: saved opportunities.
+  ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS saved_opportunities JSONB"],
 ];
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;

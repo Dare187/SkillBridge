@@ -225,9 +225,15 @@ export function ProjectsView() {
         Proof you add is self-reported: SkillBridge stores it for you but doesn&rsquo;t check it, so it&rsquo;s never
         marked as verified. Suggesting new projects starts a fresh list; your files stay in your account.
       </p>
-      <Notice tone="sage" className="mt-6">
-        Next up: opportunities to use your proof, such as jobs, internships, training and mentors. That step is being built now.
-      </Notice>
+      <div className="mt-8 flex flex-col items-start gap-4 rounded-[var(--radius-card)] bg-terracotta-deep p-8 text-ivory sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="font-display text-3xl">Put your proof to work.</p>
+          <p className="mt-1 text-sm text-beige">Jobs, internships, training, mentors and communities matched to you.</p>
+        </div>
+        <ButtonLink href="/opportunities" variant="inverse">
+          See opportunities
+        </ButtonLink>
+      </div>
     </div>
   );
 }
