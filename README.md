@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SkillBridge
 
-## Getting Started
+AI-powered skill discovery and career development platform. SkillBridge helps people identify skills beyond
+academic qualifications, understand their work preferences, discover suitable career paths, close skill gaps and
+build practical proof of work.
 
-First, run the development server:
+## Stack
+
+- Next.js (App Router) + TypeScript
+- Tailwind CSS v4 with a navy / blue / white design system (`src/app/globals.css`)
+- AI calls run only on the server; API keys are never sent to the browser
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # add your keys (needed from Stage 3)
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Checks: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+  app/                 routes (landing page, /start, error and 404 pages)
+  components/ui/       shared design-system components (Button, Card, Badge, status states)
+  components/layout/   header, footer, logo
+  lib/                 shared helpers and the journey definition
+```
 
-## Learn More
+## Build stages
 
-To learn more about Next.js, take a look at the following resources:
+1. ✅ Project foundation and landing page
+2. Experience collection and work-preference assessment
+3. AI skill identification and evidence
+4. Combined preference and skills analysis
+5. Career recommendations and skill gaps
+6. 90-day roadmap
+7. Proof-of-work projects
+8. Opportunities
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The work-preference check is a reflection tool, not a clinical or scientifically validated personality assessment.
