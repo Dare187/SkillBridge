@@ -10,5 +10,5 @@ export async function PUT(request: Request) {
   const profile = await getOrCreateProfile();
   updateProfile(profile.id, { experience: data });
 
-  return NextResponse.json({ experience: data, readiness: experienceReadiness(data) });
+  return NextResponse.json({ experience: data, storyReadiness: experienceReadiness(data) });
 }

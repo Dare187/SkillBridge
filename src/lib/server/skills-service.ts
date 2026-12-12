@@ -1,20 +1,69 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
+import fs from "node:fs/promises";
 import { and, desc, eq, gte, count } from "drizzle-orm";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import type Anthropic from "@anthropic-ai/sdk";
 import { getDb, schema } from "@/lib/db";
+import type { ProfileRow } from "@/lib/db/schema";
 import { AI_MODEL, AiError, aiMode, anthropic, toAiError } from "@/lib/ai/client";
-import { experienceReadiness, type Experience } from "@/lib/experience/schema";
+import { canShareEvidence } from "@/lib/about/schema";
+import { discoveryReadiness } from "@/lib/discovery/readiness";
 import { buildDemoAnalysis } from "@/lib/skills/demo";
 import { buildSkillsUserMessage, SKILLS_SYSTEM_PROMPT } from "@/lib/skills/prompt";
-import { modelSkillAnalysisSchema, type ModelSkillAnalysis, type StoredSkillAnalysis } from "@/lib/skills/schema";
+import {
+  modelSkillAnalysisSchema,
+  skillReviewSchema,
+  type ModelSkillAnalysis,
+  type SkillReview,
+  type StoredSkillAnalysis,
+} from "@/lib/skills/schema";
+import { collectSources, type DiscoveryInput, type EvidenceSource } from "@/lib/skills/sources";
 import { validateSkillAnalysis } from "@/lib/skills/validate";
+import { profileView } from "./profile-view";
+import { listUploadRows } from "./uploads";
 
 const KIND = "skills";
 const DAILY_LIMIT = Number(process.env.SKILLBRIDGE_DAILY_ANALYSIS_LIMIT ?? 10);
+/** The API accepts base64 images up to 5 MB, which is about 3.7 MB of raw bytes. */
+const MAX_IMAGE_BYTES = 3_700_000;
 
-export function experienceHash(experience: Experience): string {
-  return createHash("sha256").update(JSON.stringify(experience)).digest("hex").slice(0, 32);
+type ImageMeta = { id: string; name: string; path: string; mimeType: string; sizeBytes: number };
+
+/** Everything the person has shared that the analysis may use, gathered from the profile. */
+export function discoveryInput(row: ProfileRow): DiscoveryInput & { imageFiles: ImageMeta[] } {
+  const view = profileView(row);
+  // Files and links from an under-18 are used only once a guardian has agreed.
+  const sharing = canShareEvidence(view.about);
+  const uploads = sharing ? listUploadRows(row.id) : [];
+  const documents = uploads
+    .filter((u) => u.extractedText)
+    .map((u) => ({ id: u.id, kind: u.kind as "cv" | "portfolio", name: u.originalName, text: u.extractedText! }));
+  const imageFiles = uploads
+    .filter((u) => u.mimeType.startsWith("image/") && u.sizeBytes <= MAX_IMAGE_BYTES)
+    .map((u) => ({ id: u.id, name: u.originalName, path: u.storagePath, mimeType: u.mimeType, sizeBytes: u.sizeBytes }));
+  return {
+    experience: view.experience,
+    activities: view.activities,
+    links: sharing ? view.links : [],
+    ageBand: view.about.ageBand,
+    documents,
+    images: imageFiles.map(({ id, name }) => ({ id, name })),
+    imageFiles,
+  };
+}
+
+/** Hash of the analysis inputs, used to reuse a result and to tell the person when it's out of date. */
+export function inputHash(input: DiscoveryInput): string {
+  const key = {
+    experience: input.experience,
+    ageBand: input.ageBand,
+    activities: { ...input.activities, selected: [...input.activities.selected].sort() },
+    links: input.links.map((l) => l.url).sort(),
+    documents: input.documents.map((d) => d.id).sort(),
+    images: input.images.map((i) => i.id).sort(),
+  };
+  return createHash("sha256").update(JSON.stringify(key)).digest("hex").slice(0, 32);
 }
 
 export function latestSkillAnalysis(profileId: string): StoredSkillAnalysis | null {
@@ -25,7 +74,14 @@ export function latestSkillAnalysis(profileId: string): StoredSkillAnalysis | nu
     .orderBy(desc(schema.analyses.createdAt))
     .limit(1)
     .get();
-  return row ? (row.data as StoredSkillAnalysis) : null;
+  const data = row?.data as StoredSkillAnalysis | undefined;
+  // Analyses from before Screen 3 used a different shape; treat them as missing so a fresh one is made.
+  return data?.version === 2 ? data : null;
+}
+
+export function skillReview(row: ProfileRow): SkillReview {
+  const parsed = skillReviewSchema.safeParse(row.skillReview ?? {});
+  return parsed.success ? parsed.data : {};
 }
 
 function analysesToday(profileId: string): number {
@@ -38,7 +94,24 @@ function analysesToday(profileId: string): number {
   return row?.n ?? 0;
 }
 
-async function callModel(experience: Experience): Promise<ModelSkillAnalysis | null> {
+async function imageBlocks(images: ImageMeta[]): Promise<Anthropic.Beta.BetaContentBlockParam[]> {
+  const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
+  for (const img of images) {
+    try {
+      const data = (await fs.readFile(img.path)).toString("base64");
+      blocks.push({ type: "text", text: `Image for sourceId "image:${img.id}" (${img.name}):` });
+      blocks.push({
+        type: "image",
+        source: { type: "base64", media_type: img.mimeType as "image/png" | "image/jpeg" | "image/webp", data },
+      });
+    } catch (error) {
+      console.warn("[skills] could not read image", img.id, error);
+    }
+  }
+  return blocks;
+}
+
+async function callModel(input: DiscoveryInput, sources: EvidenceSource[], images: Anthropic.Beta.BetaContentBlockParam[]): Promise<ModelSkillAnalysis | null> {
   const response = await anthropic().beta.messages.parse({
     model: AI_MODEL,
     max_tokens: 16000,
@@ -47,11 +120,16 @@ async function callModel(experience: Experience): Promise<ModelSkillAnalysis | n
     fallbacks: "default",
     output_config: { effort: "medium", format: betaZodOutputFormat(modelSkillAnalysisSchema) },
     system: SKILLS_SYSTEM_PROMPT,
-    messages: [{ role: "user", content: buildSkillsUserMessage(experience) }],
+    messages: [
+      {
+        role: "user",
+        content: [{ type: "text", text: buildSkillsUserMessage(sources, input.experience, input.ageBand) }, ...images],
+      },
+    ],
   });
 
   if (response.stop_reason === "refusal") {
-    throw new AiError("Model refused skills analysis", "We couldn't analyse this story. Please review what you wrote and try again.", 422);
+    throw new AiError("Model refused skills analysis", "We couldn't analyse what you shared. Please review it and try again.", 422);
   }
   if (response.stop_reason === "max_tokens") return null;
   return response.parsed_output ?? null;
@@ -59,34 +137,33 @@ async function callModel(experience: Experience): Promise<ModelSkillAnalysis | n
 
 /**
  * Run (or reuse) the skills analysis for a profile. AI output is validated against the
- * person's own text before it is stored; one retry is made if validation fails.
+ * person's own words before it is stored; one retry is made if validation fails.
  */
-export async function runSkillAnalysis(
-  profileId: string,
-  experience: Experience,
-  { force = false }: { force?: boolean } = {},
-): Promise<StoredSkillAnalysis> {
-  if (!experienceReadiness(experience).ready) {
-    throw new AiError("Experience not ready", "Please finish your experience section before we analyse it.", 409);
+export async function runSkillAnalysis(row: ProfileRow, { force = false }: { force?: boolean } = {}): Promise<StoredSkillAnalysis> {
+  const input = discoveryInput(row);
+  if (!discoveryReadiness(input.experience, input.activities, profileView(row).about).ready) {
+    throw new AiError("Discovery not ready", "Please tell us what you've done first, then we can look for your skills.", 409);
   }
 
   const mode = aiMode();
-  const inputHash = experienceHash(experience);
-  const existing = latestSkillAnalysis(profileId);
-  if (!force && existing && existing.inputHash === inputHash && existing.mode === mode) return existing;
+  const hash = inputHash(input);
+  const existing = latestSkillAnalysis(row.id);
+  if (!force && existing && existing.inputHash === hash && existing.mode === mode) return existing;
 
-  if (analysesToday(profileId) >= DAILY_LIMIT) {
+  if (analysesToday(row.id) >= DAILY_LIMIT) {
     throw new AiError("Daily analysis limit reached", "You've reached today's analysis limit. Please try again tomorrow.", 429);
   }
 
+  const sources = collectSources(input);
   let validated: ReturnType<typeof validateSkillAnalysis> = null;
   if (mode === "demo") {
-    validated = validateSkillAnalysis(buildDemoAnalysis(experience), experience);
+    validated = validateSkillAnalysis(buildDemoAnalysis(sources), sources);
   } else {
     try {
+      const images = await imageBlocks(input.imageFiles);
       for (let attempt = 0; attempt < 2 && !validated; attempt++) {
-        const raw = await callModel(experience);
-        if (raw) validated = validateSkillAnalysis(raw, experience);
+        const raw = await callModel(input, sources, images);
+        if (raw) validated = validateSkillAnalysis(raw, sources);
         if (!validated) console.warn(`[skills] attempt ${attempt + 1} produced no valid result`);
       }
     } catch (error) {
@@ -99,21 +176,22 @@ export async function runSkillAnalysis(
   if (!validated) {
     throw new AiError(
       "No valid skills after validation",
-      "We couldn't find clear evidence of skills yet. Try adding more detail about what you did in each experience.",
+      "We couldn't find clear evidence of skills yet. Try answering the follow-up questions or adding a short story about something you've done.",
       422,
     );
   }
 
   const stored: StoredSkillAnalysis = {
+    version: 2,
     analysis: validated.analysis,
     mode,
-    inputHash,
+    inputHash: hash,
     createdAt: new Date().toISOString(),
     removedClaims: validated.removedClaims,
   };
   getDb()
     .insert(schema.analyses)
-    .values({ id: randomUUID(), profileId, kind: KIND, mode, inputHash, data: stored, createdAt: stored.createdAt })
+    .values({ id: randomUUID(), profileId: row.id, kind: KIND, mode, inputHash: hash, data: stored, createdAt: stored.createdAt })
     .run();
   return stored;
 }

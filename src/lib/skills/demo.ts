@@ -1,9 +1,8 @@
-import type { Experience } from "@/lib/experience/schema";
 import type { ModelSkillAnalysis } from "./schema";
-import { sourceEntries } from "./validate";
+import type { EvidenceSource } from "./sources";
 
 /**
- * Demo mode (no AI key configured): a simple keyword-based analysis of the person's own text.
+ * Demo mode (no AI key configured): a simple keyword-based analysis of the person's own words.
  * It is far less capable than the AI analysis and is always labelled as a demo in the UI.
  * Its output goes through the same validation as AI output.
  */
@@ -18,6 +17,8 @@ const rules: Array<{ name: string; category: ModelSkillAnalysis["skills"][number
   { name: "Research and analysis", category: "Analytical and problem-solving", pattern: /\b(research\w*|analy[sz]\w*|data|survey\w*|investigat\w*)\b/i, explanation: "You've gathered and made sense of information, a foundation for analytical roles." },
   { name: "Creative content production", category: "Creative", pattern: /\b(design\w*|edit\w*|video|draw\w*|photo\w*|content|graphics?)\b/i, explanation: "You've created content or designs, showing creative and production skills." },
   { name: "Technical troubleshooting", category: "Technical and digital", pattern: /\b(fix\w*|repair\w*|install\w*|code|coding|website|software|phones?|computers?)\b/i, explanation: "You've solved technical problems, a skill valued in support and technical roles." },
+  { name: "Social media marketing", category: "Creative", pattern: /\b(instagram|tiktok|facebook|social media|posts?|followers|ads)\b/i, explanation: "You've worked with social media pages, the core of digital marketing roles." },
+  { name: "Community service", category: "Interpersonal", pattern: /\b(volunteer\w*|charity|ngo|church|mosque|community)\b/i, explanation: "You've given time to your community, which shows reliability and teamwork." },
   { name: "Written and spoken communication", category: "Communication", pattern: /\b(writ\w*|wrote|debat\w*|present\w*|speak\w*|announce\w*)\b/i, explanation: "You've communicated to an audience, which most roles rely on." },
 ];
 
@@ -29,29 +30,34 @@ function sentenceContaining(text: string, pattern: RegExp): string | null {
   return words.slice(0, 25).join(" ").replace(/[.,;:]$/, "");
 }
 
-export function buildDemoAnalysis(experience: Experience): ModelSkillAnalysis {
-  const entries = sourceEntries(experience);
+export function buildDemoAnalysis(sources: EvidenceSource[]): ModelSkillAnalysis {
+  const textual = sources.filter((s) => s.kind !== "image" && s.kind !== "link");
   const skills: ModelSkillAnalysis["skills"] = [];
 
   for (const rule of rules) {
-    const evidence = entries
-      .map((e) => ({ entryId: e.id, quote: sentenceContaining(e.text, rule.pattern) }))
-      .filter((e): e is { entryId: string; quote: string } => !!e.quote)
+    const evidence = textual
+      .map((s) => ({ sourceId: s.id, concrete: s.concrete, quote: sentenceContaining(s.text, rule.pattern) }))
+      .filter((e): e is { sourceId: string; concrete: boolean; quote: string } => !!e.quote)
+      .sort((a, b) => Number(b.concrete) - Number(a.concrete))
       .slice(0, 3);
     if (!evidence.length) continue;
+    const demonstrated = evidence.some((e) => e.concrete);
     skills.push({
       name: rule.name,
       category: rule.category,
+      type: demonstrated ? "demonstrated" : "self-reported",
       explanation: rule.explanation,
       confidence: evidence.length >= 2 ? "high" : "medium",
-      evidence,
+      evidence: evidence.map(({ sourceId, quote }) => ({ sourceId, quote })),
     });
   }
 
+  const hasStory = sources.some((s) => s.concrete);
   return {
     summary: skills.length
-      ? `This is a demo analysis based on keywords in your story. It found ${skills.length} skill${skills.length === 1 ? "" : "s"} with supporting evidence. The full AI analysis will give richer, more specific results.`
-      : "This demo analysis couldn't match any skills from keywords alone. The full AI analysis reads your story in more depth.",
+      ? `This is a demo analysis based on keywords in what you shared. It found ${skills.length} skill${skills.length === 1 ? "" : "s"} with supporting evidence. The full AI analysis will give richer, more specific results.`
+      : "This demo analysis couldn't match any skills from keywords alone. The full AI analysis reads what you shared in more depth.",
     skills,
+    moreInfoRequests: hasStory ? [] : ["Can you describe one piece of work you're proud of, what you did and who it was for?"],
   };
 }

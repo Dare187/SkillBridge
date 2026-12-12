@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Container } from "@/components/ui/container";
 import { JourneyProgress } from "@/components/journey/journey-progress";
-import { PageIntro } from "@/components/layout/page-intro";
-import { ExperienceWizard } from "@/components/experience/experience-wizard";
+import { LoadingState } from "@/components/ui/status";
+import { DiscoverFlow } from "@/components/discover/discover-flow";
 
-export const metadata: Metadata = { title: "Your experience" };
+export const metadata: Metadata = { title: "What have you done?" };
 
 export default function ExperiencePage() {
   return (
     <Container className="py-12 sm:py-16">
       <JourneyProgress current="experience" />
-      <PageIntro eyebrow="Your story" title="Tell us what you've done.">
-        Everything counts, not just jobs and qualifications. Add what you can and skip what doesn&rsquo;t apply. Your
-        answers are saved each time you continue.
-      </PageIntro>
-      <div className="mt-12">
-        <ExperienceWizard />
-      </div>
+      <Suspense fallback={<LoadingState message="Loading…" />}>
+        <DiscoverFlow />
+      </Suspense>
     </Container>
   );
 }

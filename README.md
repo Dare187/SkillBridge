@@ -31,21 +31,47 @@ AI runs only on the server (`src/lib/ai/client.ts`, `src/lib/server/skills-servi
 
 - Put your key in `.env.local` as `ANTHROPIC_API_KEY`. With no key, or the placeholder from `.env.example`,
   the app runs in **demo mode**: a simple keyword analysis, clearly labelled in the UI.
+- The analysis reads everything the person shared (`src/lib/skills/sources.ts`): ticked activity cards,
+  follow-up answers and notes, written stories, text from an uploaded CV or portfolio documents, portfolio
+  images (sent to the model as images), and public links (listed, never fetched).
+- Every skill is labelled **demonstrated** (concrete work in a story, document or image), **self-reported**
+  (ticked, tapped or told, without detail) or **potential** (within reach). Ticking a card is never proof.
 - Every AI result is validated before it is stored or shown (`src/lib/skills/validate.ts`): each piece of
-  evidence must quote text that actually appears in the cited entry, skills without valid evidence are dropped,
-  "high" confidence needs two pieces of evidence, and the response is retried once if nothing valid remains.
-- Results are cached per version of the user's story, and each visitor is limited to 10 analyses a day.
+  evidence must cite a real source and quote words that actually appear in it, skills without valid evidence
+  are dropped, "demonstrated" needs concrete evidence, self-reported skills are capped at medium confidence and
+  potential skills at low, "high" needs two different sources, and the response is retried once if nothing
+  valid remains.
+- People confirm, edit or remove each skill on the review screen. Decisions are stored separately
+  (`profiles.skill_review`) and survive re-runs.
+- Results are cached per version of the inputs, and each visitor is limited to 10 analyses a day.
+
+## Uploads, links and account connections
+
+- CV (PDF or DOCX) and portfolio files (PDF, DOCX, PNG, JPG, WebP), 5 MB each. Files are checked on the server
+  by their content, not their name, stored outside the web root with private permissions (`UPLOADS_DIR`,
+  default `./data/uploads`), and their text is extracted for the analysis.
+- Public links are validated (correct site, public address, no credentials) and treated as self-reported.
+- Social account connections show "Coming soon": no platform integration is configured, so nothing is ever
+  shown as connected and no passwords are asked for. People can add a public profile link instead.
+- Age is collected at onboarding (no minimum age). Under-18s need a parent's or guardian's agreement before
+  they can upload files or add links (Nigeria Data Protection Act 2023); this is enforced on the server.
 
 ## Project structure
 
 ```
 src/
-  app/                 pages (/, /start, /experience, /preferences, /preferences/result) and API routes
-  app/api/profile/     GET profile; PUT experience; PUT preferences (scored on the server)
-  app/api/analysis/    GET/POST skills analysis
+  app/                 pages (/, /start, /experience, /experience/story, /preferences, /skills) and API routes
+  app/api/profile/     GET profile; PUT experience, activities, links, about (age, guardian), preferences
+  app/api/uploads/     POST (multipart) and DELETE uploaded files
+  app/api/analysis/    GET/POST skills analysis; PUT review decisions
+  components/discover/ Screen 3: activity cards, follow-ups, about you, connect step
   components/ui/       shared design-system components (Button, Card, Badge, status states)
   components/layout/   header, footer, logo
-  lib/experience/      experience sections config + validation + readiness rules
+  lib/activities/      activity cards and follow-up questions (catalog) + validation
+  lib/connect/         upload rules and public-link validation
+  lib/about/           age bands and guardian consent
+  lib/discovery/       combined readiness rules
+  lib/experience/      written-story sections config + validation
   lib/preferences/     work-preference questions + deterministic scoring
   lib/skills/          skills analysis schema, prompt, validation and demo mode
   lib/ai/              server-only Anthropic client and error mapping
@@ -57,7 +83,7 @@ src/
 
 1. ✅ Project foundation and landing page
 2. ✅ Experience collection and work-preference assessment
-3. ✅ AI skill identification and evidence
+3. ✅ AI skill identification and evidence (with the Screen 3 redesign: activity cards, uploads, review)
 4. Combined preference and skills analysis
 5. Career recommendations and skill gaps
 6. 90-day roadmap

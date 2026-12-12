@@ -1,21 +1,5 @@
-import { experienceSections } from "@/lib/experience/sections";
-import type { Experience } from "@/lib/experience/schema";
-import { skillAnalysisSchema, type ModelSkillAnalysis, type SkillAnalysis } from "./schema";
-
-export type SourceEntry = { id: string; section: string; title: string; text: string };
-
-/** Flatten the experience into the entries the model is allowed to cite. */
-export function sourceEntries(experience: Experience): SourceEntry[] {
-  const entries: SourceEntry[] = [];
-  for (const section of experienceSections) {
-    for (const e of experience[section.key]) {
-      const text = [e.title, e.organisation, e.period, e.description].filter(Boolean).join(" — ");
-      entries.push({ id: e.id, section: section.title, title: e.title, text });
-    }
-  }
-  // Career interests are context, not evidence of ability, so they can't be cited.
-  return entries;
-}
+import { skillAnalysisSchema, skillId, type Confidence, type ModelSkillAnalysis, type SkillAnalysis, type SkillType } from "./schema";
+import type { EvidenceSource } from "./sources";
 
 const normalise = (s: string) =>
   s
@@ -26,7 +10,7 @@ const normalise = (s: string) =>
     .replace(/[^\p{L}\p{N}'"-]+/gu, " ")
     .trim();
 
-/** A quote counts as evidence only if it appears in the cited entry (ignoring case, punctuation and an ellipsis). */
+/** A quote counts as evidence only if it appears in the cited source (ignoring case, punctuation and an ellipsis). */
 export function quoteAppearsIn(quote: string, text: string): boolean {
   const haystack = normalise(text);
   const parts = quote
@@ -36,40 +20,53 @@ export function quoteAppearsIn(quote: string, text: string): boolean {
   return parts.length > 0 && parts.every((p) => p.length >= 3 && haystack.includes(p));
 }
 
+const rank: Record<Confidence, number> = { low: 0, medium: 1, high: 2 };
+const cap = (c: Confidence, max: Confidence): Confidence => (rank[c] > rank[max] ? max : c);
+
 /**
  * Apply SkillBridge's rules to a model response before anything is shown:
- * - every piece of evidence must cite a real entry and quote text that is actually in it
+ * - every piece of evidence must cite a real source and, for text sources, quote words that are actually in it
  * - skills without valid evidence are removed (we never show unsupported claims)
- * - "high" confidence needs at least two separate pieces of evidence
+ * - "demonstrated" needs concrete evidence (a story, document or screenshot); otherwise it becomes "self-reported"
+ * - confidence follows the evidence: self-reported skills are at most "medium", potential skills "low",
+ *   and "high" needs at least two separate pieces of evidence
  * - duplicates are merged by name
  * Returns null if nothing trustworthy remains.
  */
 export function validateSkillAnalysis(
   raw: ModelSkillAnalysis,
-  experience: Experience,
+  sources: EvidenceSource[],
 ): { analysis: SkillAnalysis; removedClaims: number } | null {
-  const entries = new Map(sourceEntries(experience).map((e) => [e.id, e]));
+  const byId = new Map(sources.map((s) => [s.id, s]));
   let removed = 0;
   const seen = new Set<string>();
   const skills: SkillAnalysis["skills"] = [];
 
   for (const skill of raw.skills) {
     const name = skill.name.trim().slice(0, 60);
-    const key = name.toLowerCase();
-    if (name.length < 2 || seen.has(key)) {
+    const id = skillId(name);
+    if (name.length < 2 || !id || seen.has(id)) {
       removed++;
       continue;
     }
 
     const evidence: SkillAnalysis["skills"][number]["evidence"] = [];
+    const used = new Set<string>();
     for (const ev of skill.evidence) {
-      const entry = entries.get(ev.entryId);
+      const source = byId.get(ev.sourceId);
       const quote = ev.quote.trim();
-      if (!entry || quote.length < 3 || quote.length > 400 || !quoteAppearsIn(quote, entry.text)) {
+      const ok =
+        !!source &&
+        quote.length >= 3 &&
+        (source.kind === "image" ? quote.length <= 200 : quote.length <= 400 && quoteAppearsIn(quote, source.text));
+      if (!ok) {
         removed++;
         continue;
       }
-      if (evidence.length < 3) evidence.push({ entryId: entry.id, entryTitle: entry.title, section: entry.section, quote });
+      if (evidence.length < 3 && !used.has(`${source.id}|${normalise(quote)}`)) {
+        used.add(`${source.id}|${normalise(quote)}`);
+        evidence.push({ sourceId: source.id, kind: source.kind, label: source.label, quote });
+      }
     }
 
     if (evidence.length === 0) {
@@ -77,18 +74,28 @@ export function validateSkillAnalysis(
       continue;
     }
 
-    seen.add(key);
-    const confidence = skill.confidence === "high" && evidence.length < 2 ? "medium" : skill.confidence;
-    skills.push({
-      name,
-      category: skill.category,
-      explanation: skill.explanation.trim().slice(0, 500),
-      confidence,
-      evidence,
-    });
+    const concrete = evidence.some((e) => byId.get(e.sourceId)!.concrete);
+    let type: SkillType = skill.type;
+    if (type === "demonstrated" && !concrete) type = "self-reported";
+
+    let confidence = skill.confidence;
+    if (type === "self-reported") confidence = cap(confidence, "medium");
+    if (type === "potential") confidence = "low";
+    if (confidence === "high" && new Set(evidence.map((e) => e.sourceId)).size < 2) confidence = "medium";
+
+    seen.add(id);
+    skills.push({ id, name, category: skill.category, type, explanation: skill.explanation.trim().slice(0, 500), confidence, evidence });
   }
 
-  const parsed = skillAnalysisSchema.safeParse({ summary: raw.summary.trim().slice(0, 800), skills: skills.slice(0, 15) });
+  const order: Record<SkillType, number> = { demonstrated: 0, "self-reported": 1, potential: 2 };
+  skills.sort((a, b) => order[a.type] - order[b.type] || rank[b.confidence] - rank[a.confidence]);
+
+  const moreInfoRequests = raw.moreInfoRequests
+    .map((q) => q.trim())
+    .filter((q) => q.length >= 5 && q.length <= 200)
+    .slice(0, 3);
+
+  const parsed = skillAnalysisSchema.safeParse({ summary: raw.summary.trim().slice(0, 800), skills: skills.slice(0, 15), moreInfoRequests });
   if (!parsed.success) return null;
   return { analysis: parsed.data, removedClaims: removed };
 }

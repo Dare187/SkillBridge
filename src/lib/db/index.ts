@@ -5,26 +5,64 @@ import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
 
-const MIGRATIONS = [
-  `CREATE TABLE IF NOT EXISTS profiles (
-     id TEXT PRIMARY KEY,
-     created_at TEXT NOT NULL,
-     updated_at TEXT NOT NULL,
-     experience TEXT,
-     preference_answers TEXT,
-     preference_result TEXT
-   )`,
-  `CREATE TABLE IF NOT EXISTS analyses (
-     id TEXT PRIMARY KEY,
-     profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-     kind TEXT NOT NULL,
-     mode TEXT NOT NULL,
-     input_hash TEXT NOT NULL,
-     data TEXT NOT NULL,
-     created_at TEXT NOT NULL
-   )`,
-  `CREATE INDEX IF NOT EXISTS analyses_profile_kind ON analyses (profile_id, kind, created_at)`,
+/**
+ * Ordered schema migrations. Each runs once; PRAGMA user_version records how many have run.
+ * Never edit or reorder an existing entry: append a new one.
+ */
+const MIGRATIONS: string[][] = [
+  [
+    `CREATE TABLE IF NOT EXISTS profiles (
+       id TEXT PRIMARY KEY,
+       created_at TEXT NOT NULL,
+       updated_at TEXT NOT NULL,
+       experience TEXT,
+       preference_answers TEXT,
+       preference_result TEXT
+     )`,
+    `CREATE TABLE IF NOT EXISTS analyses (
+       id TEXT PRIMARY KEY,
+       profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+       kind TEXT NOT NULL,
+       mode TEXT NOT NULL,
+       input_hash TEXT NOT NULL,
+       data TEXT NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE INDEX IF NOT EXISTS analyses_profile_kind ON analyses (profile_id, kind, created_at)`,
+  ],
+  // Screen 3: activity answers, public links and uploaded files.
+  [
+    `ALTER TABLE profiles ADD COLUMN activities TEXT`,
+    `ALTER TABLE profiles ADD COLUMN links TEXT`,
+    `CREATE TABLE IF NOT EXISTS uploads (
+       id TEXT PRIMARY KEY,
+       profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+       kind TEXT NOT NULL,
+       original_name TEXT NOT NULL,
+       mime_type TEXT NOT NULL,
+       size_bytes INTEGER NOT NULL,
+       storage_path TEXT NOT NULL,
+       extracted_text TEXT,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE INDEX IF NOT EXISTS uploads_profile ON uploads (profile_id, kind)`,
+  ],
+  // Screen 3: skill review decisions, age band and (for under-18s) guardian consent.
+  [
+    `ALTER TABLE profiles ADD COLUMN skill_review TEXT`,
+    `ALTER TABLE profiles ADD COLUMN about TEXT`,
+  ],
 ];
+
+function migrate(sqlite: Database.Database) {
+  const current = sqlite.pragma("user_version", { simple: true }) as number;
+  for (let v = current; v < MIGRATIONS.length; v++) {
+    sqlite.transaction(() => {
+      for (const statement of MIGRATIONS[v]) sqlite.exec(statement);
+      sqlite.pragma(`user_version = ${v + 1}`);
+    })();
+  }
+}
 
 type Db = BetterSQLite3Database<typeof schema>;
 
@@ -36,7 +74,7 @@ function createDb(): Db {
   const sqlite = new Database(file);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
-  for (const statement of MIGRATIONS) sqlite.exec(statement);
+  migrate(sqlite);
   return drizzle(sqlite, { schema });
 }
 
@@ -44,6 +82,11 @@ function createDb(): Db {
 export function getDb(): Db {
   globalForDb.skillbridgeDb ??= createDb();
   return globalForDb.skillbridgeDb;
+}
+
+/** Directory for uploaded files (outside the public folder; served only through the API). */
+export function uploadsDir(): string {
+  return process.env.UPLOADS_DIR ?? path.join(process.cwd(), "data", "uploads");
 }
 
 export { schema };
