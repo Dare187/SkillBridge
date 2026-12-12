@@ -280,9 +280,15 @@ export function CareersView() {
         your shown or reported skills match and how many essential skills are still to build. They describe where you
         are today, not what you&rsquo;re capable of. Pay isn&rsquo;t shown because it varies too much to estimate fairly.
       </p>
-      <Notice tone="sage" className="mt-6">
-        Next up: a 90-day roadmap to close these gaps. That step is being built now.
-      </Notice>
+      <div className="mt-8 flex flex-col items-start gap-4 rounded-[var(--radius-card)] bg-terracotta-deep p-8 text-ivory sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="font-display text-3xl">Ready to start on one?</p>
+          <p className="mt-1 text-sm text-beige">Turn a path into a 90-day plan that fits your week.</p>
+        </div>
+        <ButtonLink href="/roadmap" variant="inverse">
+          Make my 90-day roadmap
+        </ButtonLink>
+      </div>
     </div>
   );
 }
