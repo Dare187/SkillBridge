@@ -77,7 +77,7 @@ const baseActivities = [
     short: "Helping and teaching",
     followUps: [
       { id: "teaching.who", prompt: "Who have you helped?", kind: "multi", options: o("Children", "Students", "Friends or family", "Community members", "Other") },
-      { id: "teaching.how", prompt: "How do you usually help?", kind: "multi", options: o("Teaching", "Mentoring", "Giving advice", "Technical support") },
+      { id: "teaching.ways", prompt: "How do you usually help?", kind: "multi", options: o("Teaching", "Mentoring", "Giving advice", "Technical support") },
       { id: "teaching.duration", prompt: "For how long?", kind: "single", options: o("Once or twice", "A few months", "Over a year") },
     ],
     notePrompt: "Optional: what do you teach or help with? e.g. maths, coding, exam prep",

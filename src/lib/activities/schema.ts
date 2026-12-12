@@ -7,7 +7,25 @@ export const NOTE_MAX = 300;
  * Stored answers for Screen 3. Answers for activities that are no longer selected are kept
  * (so un-ticking and re-ticking a card doesn't lose work) but ignored by readiness and analysis.
  */
-export const activityAnswersSchema = z
+/**
+ * "teaching.how" used to be the id of "How do you usually help?" and clashed with the shared
+ * "How did you do it?" question. Answers saved under the old meaning are moved to "teaching.ways".
+ */
+const WAYS = new Set(["teaching", "mentoring", "giving-advice", "technical-support"]);
+function migrate(value: unknown) {
+  if (!value || typeof value !== "object") return value;
+  const v = value as { answers?: Record<string, unknown> };
+  const how = v.answers?.["teaching.how"];
+  if (!Array.isArray(how) || !how.some((x) => WAYS.has(x))) return value;
+  const ways = how.filter((x) => WAYS.has(x));
+  const rest = how.filter((x) => !WAYS.has(x));
+  const answers: Record<string, unknown> = { ...v.answers, "teaching.ways": (v.answers?.["teaching.ways"] as string[] | undefined) ?? ways };
+  if (rest.length) answers["teaching.how"] = rest.slice(-1);
+  else delete answers["teaching.how"];
+  return { ...v, answers };
+}
+
+export const activityAnswersSchema = z.preprocess(migrate, z
   .object({
     selected: z.array(z.enum(activityIds)).max(activityIds.length).default([]),
     answers: z.record(z.string(), z.array(z.string()).max(10)).default({}),
@@ -27,7 +45,20 @@ export const activityAnswersSchema = z
     for (const id of Object.keys(value.notes)) {
       if (!getActivity(id)?.notePrompt) ctx.addIssue({ code: "custom", path: ["notes", id], message: "Unknown note" });
     }
-  });
+  }));
+
+/** A plain-language pointer to the question a validation issue is about, for error messages. */
+export function questionForIssue(path: string): string | null {
+  const dot = path.indexOf(".");
+  const kind = path.slice(0, dot);
+  const id = dot > 0 ? path.slice(dot + 1) : "";
+  if (kind === "answers" && id) {
+    const entry = followUpIndex.get(id);
+    return entry ? `${entry.activity.short}: “${entry.question.prompt}”` : null;
+  }
+  if (kind === "notes" && id) return `${getActivity(id)?.short ?? "Activity"}: your note`;
+  return null;
+}
 
 export type ActivityAnswers = z.infer<typeof activityAnswersSchema>;
 
