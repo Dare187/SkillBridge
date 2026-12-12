@@ -46,10 +46,11 @@ const sources = collectSources({
 type RawSkill = ModelSkillAnalysis["skills"][number];
 const skill = (over: Partial<RawSkill>): RawSkill => ({
   name: "Customer service",
-  category: "Interpersonal",
+  category: "Communication and interpersonal",
   type: "demonstrated",
   explanation: "You served customers at the stall every day.",
   confidence: "medium",
+  level: "intermediate",
   evidence: [{ sourceId: "entry:e1", quote: "served customers" }],
   nextStep: "Ask a regular customer for a short written reference.",
   hidden: false,
@@ -123,6 +124,13 @@ describe("validateSkillAnalysis", () => {
     expect(r.analysis.skills[0]).toMatchObject({ type: "inferred", confidence: "low" });
   });
 
+  it("caps skill levels to what the evidence shows", () => {
+    const one = validateSkillAnalysis(raw([skill({ level: "advanced" })]), sources)!;
+    expect(one.analysis.skills[0].level).toBe("intermediate");
+    const inferred = validateSkillAnalysis(raw([skill({ type: "inferred", level: "intermediate" })]), sources)!;
+    expect(inferred.analysis.skills[0].level).toBe("beginner");
+  });
+
   it("needs two different sources for high confidence", () => {
     const one = validateSkillAnalysis(raw([skill({ confidence: "high" })]), sources)!;
     expect(one.analysis.skills[0].confidence).toBe("medium");
@@ -173,8 +181,8 @@ describe("connected-account evidence", () => {
   it("counts a repository as demonstrated and lets one source support several skills", () => {
     const r = validateSkillAnalysis(
       raw([
-        skill({ name: "TypeScript", category: "Technical and digital", evidence: [{ sourceId: "account:github:repo:ada/shop", quote: "Languages: TypeScript, CSS" }] }),
-        skill({ name: "E-commerce", category: "Business and commercial", evidence: [{ sourceId: "account:github:repo:ada/shop", quote: "Online store for my hair business" }] }),
+        skill({ name: "TypeScript", category: "Digital and technology", evidence: [{ sourceId: "account:github:repo:ada/shop", quote: "Languages: TypeScript, CSS" }] }),
+        skill({ name: "E-commerce", category: "Commercial and entrepreneurial", evidence: [{ sourceId: "account:github:repo:ada/shop", quote: "Online store for my hair business" }] }),
       ]),
       sources,
     )!;

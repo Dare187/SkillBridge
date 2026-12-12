@@ -15,15 +15,15 @@ type Requirement = { name: string; category: string; importance: "essential" | "
 type Role = { title: string; area: Area; summary: string; styles: DimensionKey[]; needs: Requirement[]; grow: Omit<Requirement, "category" | "importance"> };
 
 const req = {
-  customer: { name: "Customer service", category: "Interpersonal", importance: "essential", why: "Most of the day is spent helping people.", howToBuild: "Volunteer at a front desk, shop or church event where you deal with people." },
-  communication: { name: "Clear communication", category: "Communication", importance: "essential", why: "You'll explain things to customers and colleagues.", howToBuild: "Practise by writing short updates or explaining a topic to a friend." },
-  digital: { name: "Basic digital skills", category: "Technical and digital", importance: "essential", why: "The work uses email, spreadsheets and online tools.", howToBuild: "Take a free online course in spreadsheets and email, and practise on a real task." },
-  organisation: { name: "Organisation", category: "Organisation and planning", importance: "essential", why: "You'll keep tasks, records and schedules in order.", howToBuild: "Plan and track a small event or a week of tasks with a simple checklist." },
-  numbers: { name: "Working with numbers", category: "Analytical and problem-solving", importance: "essential", why: "You'll track figures and check they add up.", howToBuild: "Keep a simple budget or sales record in a spreadsheet for a month." },
-  selling: { name: "Selling", category: "Business and commercial", importance: "essential", why: "The job is about finding and keeping customers.", howToBuild: "Sell a small product to friends or neighbours and note what works." },
+  customer: { name: "Customer service", category: "Communication and interpersonal", importance: "essential", why: "Most of the day is spent helping people.", howToBuild: "Volunteer at a front desk, shop or church event where you deal with people." },
+  communication: { name: "Clear communication", category: "Communication and interpersonal", importance: "essential", why: "You'll explain things to customers and colleagues.", howToBuild: "Practise by writing short updates or explaining a topic to a friend." },
+  digital: { name: "Basic digital skills", category: "Digital and technology", importance: "essential", why: "The work uses email, spreadsheets and online tools.", howToBuild: "Take a free online course in spreadsheets and email, and practise on a real task." },
+  organisation: { name: "Organisation", category: "Operational and organisational", importance: "essential", why: "You'll keep tasks, records and schedules in order.", howToBuild: "Plan and track a small event or a week of tasks with a simple checklist." },
+  numbers: { name: "Working with numbers", category: "Analytical and cognitive", importance: "essential", why: "You'll track figures and check they add up.", howToBuild: "Keep a simple budget or sales record in a spreadsheet for a month." },
+  selling: { name: "Selling", category: "Commercial and entrepreneurial", importance: "essential", why: "The job is about finding and keeping customers.", howToBuild: "Sell a small product to friends or neighbours and note what works." },
   creative: { name: "Content creation", category: "Creative", importance: "essential", why: "You'll make posts, designs or videos.", howToBuild: "Make three posts or designs for a local business or club, for free, to build a portfolio." },
-  leadership: { name: "Leading a team", category: "Leadership", importance: "helpful", why: "Coordinating people helps you grow into senior roles.", howToBuild: "Volunteer to lead a small project at school, church or in your community." },
-  coding: { name: "Programming", category: "Technical and digital", importance: "essential", why: "You'll build and fix software.", howToBuild: "Follow a free beginner coding course and build one small website." },
+  leadership: { name: "Leading a team", category: "Leadership and management", importance: "helpful", why: "Coordinating people helps you grow into senior roles.", howToBuild: "Volunteer to lead a small project at school, church or in your community." },
+  coding: { name: "Programming", category: "Technical", importance: "essential", why: "You'll build and fix software.", howToBuild: "Follow a free beginner coding course and build one small website." },
 } satisfies Record<string, Requirement>;
 
 const roles: Role[] = [

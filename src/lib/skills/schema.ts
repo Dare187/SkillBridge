@@ -1,16 +1,37 @@
 import { z } from "zod";
 import { sourceKinds } from "./sources";
 
+/** The eight skill groups used across SkillBridge. */
 export const skillCategories = [
-  "Communication",
-  "Interpersonal",
-  "Organisation and planning",
-  "Analytical and problem-solving",
-  "Technical and digital",
+  "Technical",
+  "Analytical and cognitive",
+  "Communication and interpersonal",
+  "Leadership and management",
   "Creative",
-  "Business and commercial",
-  "Leadership",
+  "Operational and organisational",
+  "Commercial and entrepreneurial",
+  "Digital and technology",
 ] as const;
+export type SkillCategory = (typeof skillCategories)[number];
+
+/** Categories used before the career engine spec, mapped to the current ones (for saved data). */
+export const legacyCategories: Record<string, SkillCategory> = {
+  Communication: "Communication and interpersonal",
+  Interpersonal: "Communication and interpersonal",
+  "Organisation and planning": "Operational and organisational",
+  "Analytical and problem-solving": "Analytical and cognitive",
+  "Technical and digital": "Digital and technology",
+  "Business and commercial": "Commercial and entrepreneurial",
+  Leadership: "Leadership and management",
+};
+const categoryField = z.preprocess((v) => (typeof v === "string" && v in legacyCategories ? legacyCategories[v] : v), z.enum(skillCategories));
+
+/**
+ * How developed a skill looks from the evidence. Informal or introductory use is never "advanced":
+ * advanced needs several pieces of concrete, demonstrated evidence.
+ */
+export const skillLevels = ["beginner", "intermediate", "advanced"] as const;
+export type SkillLevel = (typeof skillLevels)[number];
 
 export const confidenceLevels = ["high", "medium", "low"] as const;
 export type Confidence = (typeof confidenceLevels)[number];
@@ -37,6 +58,7 @@ export const modelSkillAnalysisSchema = z.object({
       type: z.enum(skillTypes),
       explanation: z.string(),
       confidence: z.enum(confidenceLevels),
+      level: z.enum(skillLevels),
       evidence: z.array(z.object({ sourceId: z.string(), quote: z.string() })),
       nextStep: z.string(),
       /** The person didn't name this skill themselves; it was found in what they described. */
@@ -81,6 +103,7 @@ export const skillAnalysisSchema = z.object({
         hidden: z.boolean().default(false),
         transferable: z.boolean().default(false),
         transferableTo: z.string().max(200).nullable().default(null),
+        level: z.enum(skillLevels).default("beginner"),
       }),
     )
     .min(1)
@@ -118,7 +141,7 @@ export const skillDecisionSchema = z.object({
   name: z.string().trim().min(2).max(60).optional(),
   explanation: z.string().trim().min(10).max(500).optional(),
   /** Present for skills the person added themselves. */
-  manual: z.object({ category: z.enum(skillCategories), createdAt: z.string() }).optional(),
+  manual: z.object({ category: categoryField, createdAt: z.string() }).optional(),
 });
 export const skillReviewSchema = z.record(z.string().max(80), skillDecisionSchema);
 export type SkillDecision = z.infer<typeof skillDecisionSchema>;
@@ -184,6 +207,7 @@ export function manualSkills(review: SkillReview) {
       type: "self-reported" as const,
       explanation: d.explanation!,
       confidence: "low" as Confidence,
+      level: "beginner" as SkillLevel,
       evidence: [] as IdentifiedSkill["evidence"],
       nextStep: null,
       hidden: false,

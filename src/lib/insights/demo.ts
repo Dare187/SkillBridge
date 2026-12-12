@@ -13,46 +13,48 @@ type Area = (typeof careerInterestAreas)[number];
 
 /** Directions each skill category can lead to, and the working styles each direction tends to suit. */
 const directionsByCategory: Record<string, Array<{ name: string; area: Area; styles: DimensionKey[] }>> = {
-  "Business and commercial": [
+  "Commercial and entrepreneurial": [
     { name: "Sales and business development", area: "Sales and business development", styles: ["collaboration", "flexibility"] },
     { name: "Running a small business", area: "Entrepreneurship", styles: ["independence", "flexibility"] },
   ],
-  "Technical and digital": [
+  Technical: [
     { name: "Software and web development", area: "Technology and software", styles: ["analytical", "creativity"] },
     { name: "IT support", area: "Trades and hands-on technical work", styles: ["analytical", "structure"] },
+  ],
+  "Digital and technology": [
+    { name: "Digital marketing", area: "Marketing and communications", styles: ["creativity", "flexibility"] },
+    { name: "Digital operations and online sales", area: "Sales and business development", styles: ["independence", "flexibility"] },
   ],
   Creative: [
     { name: "Content creation and digital media", area: "Design and creative media", styles: ["creativity", "independence"] },
     { name: "Digital marketing", area: "Marketing and communications", styles: ["creativity", "flexibility"] },
   ],
-  Communication: [
+  "Communication and interpersonal": [
     { name: "Teaching and training", area: "Education and training", styles: ["collaboration", "structure"] },
-    { name: "Communications and PR", area: "Marketing and communications", styles: ["collaboration", "creativity"] },
-  ],
-  Interpersonal: [
     { name: "Customer support", area: "Customer support and operations", styles: ["collaboration", "structure"] },
     { name: "Community and social programmes", area: "Community and social impact", styles: ["collaboration", "flexibility"] },
+    { name: "Communications and PR", area: "Marketing and communications", styles: ["collaboration", "creativity"] },
   ],
-  "Organisation and planning": [
+  "Operational and organisational": [
     { name: "Operations and administration", area: "Customer support and operations", styles: ["structure", "analytical"] },
     { name: "Events and project coordination", area: "Customer support and operations", styles: ["structure", "flexibility"] },
   ],
-  "Analytical and problem-solving": [
+  "Analytical and cognitive": [
     { name: "Data and research", area: "Data and analysis", styles: ["analytical", "independence"] },
     { name: "Bookkeeping and finance support", area: "Finance and accounting", styles: ["analytical", "structure"] },
   ],
-  Leadership: [{ name: "Team and programme coordination", area: "Community and social impact", styles: ["collaboration", "structure"] }],
+  "Leadership and management": [{ name: "Team and programme coordination", area: "Community and social impact", styles: ["collaboration", "structure"] }],
 };
 
 const themeTitles: Record<string, string> = {
-  "Business and commercial": "Selling and running things",
-  "Technical and digital": "Working with technology",
+  "Commercial and entrepreneurial": "Selling and running things",
+  Technical: "Building and fixing things",
+  "Digital and technology": "Working online",
   Creative: "Creating content",
-  Communication: "Explaining and presenting",
-  Interpersonal: "Working with people",
-  "Organisation and planning": "Organising and planning",
-  "Analytical and problem-solving": "Making sense of information",
-  Leadership: "Taking the lead",
+  "Communication and interpersonal": "Working with people",
+  "Operational and organisational": "Organising and planning",
+  "Analytical and cognitive": "Making sense of information",
+  "Leadership and management": "Taking the lead",
 };
 
 const settingNotes: Record<string, string> = {

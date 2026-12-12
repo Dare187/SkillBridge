@@ -27,10 +27,10 @@ export function SkillsOverview({ analysis, decisions }: { analysis: SkillAnalysi
       </h2>
       <div className="mt-6 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-paper">
         <table className="w-full min-w-[640px] text-left text-sm">
-          <caption className="sr-only">Your skills with supporting evidence, explanation and confidence</caption>
+          <caption className="sr-only">Your skills with supporting evidence, explanation, level and confidence</caption>
           <thead className="bg-sand/70">
             <tr>
-              {["Skill", "Supporting evidence", "Explanation", "Confidence"].map((h) => (
+              {["Skill", "Supporting evidence", "Explanation", "Level", "Confidence"].map((h) => (
                 <th key={h} scope="col" className="label-caps px-4 py-3 font-normal text-muted">
                   {h}
                 </th>
@@ -43,11 +43,13 @@ export function SkillsOverview({ analysis, decisions }: { analysis: SkillAnalysi
                 <th scope="row" className="px-4 py-3 font-semibold text-espresso">
                   {s.name}
                   {s.hidden ? <span className="mt-1 block text-xs font-normal text-terracotta-700">Hidden skill</span> : null}
+                  <span className="mt-1 block text-xs font-normal text-muted">{s.category}</span>
                 </th>
                 <td className="px-4 py-3 text-espresso-700">
                   {s.evidence[0].kind === "image" ? s.evidence[0].quote : <>&ldquo;{s.evidence[0].quote}&rdquo;</>}
                 </td>
                 <td className="px-4 py-3 text-espresso-700">{s.explanation}</td>
+                <td className="px-4 py-3 whitespace-nowrap capitalize text-espresso-700">{s.level ?? "beginner"}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-sage-700">{confidenceLabel[s.confidence]}</td>
               </tr>
             ))}

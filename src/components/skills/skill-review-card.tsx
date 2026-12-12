@@ -108,6 +108,11 @@ export function SkillReviewCard({
         <div className="flex flex-col items-end gap-2">
           <Badge tone={addedByYou ? "terracotta" : type.tone}>{addedByYou ? "Added by you" : type.label}</Badge>
           {addedByYou ? null : <ConfidenceMeter level={skill.confidence} />}
+          {addedByYou ? null : (
+            <span className="text-xs capitalize text-muted" title="How developed this looks from your evidence. Informal or first-time use is never marked advanced.">
+              {skill.level ?? "beginner"} level
+            </span>
+          )}
         </div>
       </div>
 

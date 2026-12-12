@@ -86,6 +86,13 @@ export function validateSkillAnalysis(
     if (type === "inferred") confidence = "low";
     if (confidence === "high" && new Set(evidence.map((e) => e.sourceId)).size < 2) confidence = "medium";
 
+    // Levels follow the evidence: inferred skills are beginner, self-reported ones at most intermediate,
+    // and "advanced" needs demonstrated work backed by two separate sources.
+    let level = skill.level;
+    if (type === "inferred") level = "beginner";
+    if (type === "self-reported" && level === "advanced") level = "intermediate";
+    if (level === "advanced" && new Set(evidence.map((e) => e.sourceId)).size < 2) level = "intermediate";
+
     seen.add(id);
     const nextStep = skill.nextStep.trim();
     skills.push({
@@ -95,6 +102,7 @@ export function validateSkillAnalysis(
       type,
       explanation: skill.explanation.trim().slice(0, 500),
       confidence,
+      level,
       evidence,
       nextStep: nextStep.length >= 5 ? nextStep.slice(0, 240) : null,
       hidden: skill.hidden,

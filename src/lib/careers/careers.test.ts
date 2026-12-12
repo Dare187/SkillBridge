@@ -6,10 +6,10 @@ import { readinessFor, validateCareers } from "./validate";
 
 const input = (over: Partial<CareersInput> = {}): CareersInput => ({
   skills: [
-    { id: "customer-service", name: "Customer service", category: "Interpersonal", type: "demonstrated", confirmed: true, addedByYou: false, explanation: "You served customers daily." },
-    { id: "record-keeping", name: "Record keeping", category: "Analytical and problem-solving", type: "demonstrated", confirmed: true, addedByYou: false, explanation: "You keep daily sales records." },
-    { id: "selling", name: "Sales and cash handling", category: "Business and commercial", type: "self-reported", confirmed: false, addedByYou: false, explanation: "You sell goods." },
-    { id: "negotiation", name: "Negotiation", category: "Leadership", type: "inferred", confirmed: false, addedByYou: false, explanation: "Within reach." },
+    { id: "customer-service", name: "Customer service", category: "Communication and interpersonal", type: "demonstrated", confirmed: true, addedByYou: false, explanation: "You served customers daily." },
+    { id: "record-keeping", name: "Record keeping", category: "Analytical and cognitive", type: "demonstrated", confirmed: true, addedByYou: false, explanation: "You keep daily sales records." },
+    { id: "selling", name: "Sales and cash handling", category: "Commercial and entrepreneurial", type: "self-reported", confirmed: false, addedByYou: false, explanation: "You sell goods." },
+    { id: "negotiation", name: "Negotiation", category: "Leadership and management", type: "inferred", confirmed: false, addedByYou: false, explanation: "Within reach." },
   ],
   preferences: {
     dimensions: [
