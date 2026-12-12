@@ -95,3 +95,34 @@ export const oauthStates = pgTable("oauth_states", {
   codeVerifierEnc: text("code_verifier_enc").notNull(),
   createdAt: text("created_at").notNull(),
 });
+
+/** A sign-in account. The person's data stays on their profile; the account only says who may open it. */
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  profileId: text("profile_id")
+    .notNull()
+    .unique()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  /** Lower-cased. */
+  email: text("email").notNull().unique(),
+  name: text("name"),
+  /** scrypt hash; null for Google-only accounts. */
+  passwordHash: text("password_hash"),
+  googleSub: text("google_sub").unique(),
+  failedLogins: integer("failed_logins").notNull().default(0),
+  lockedUntil: text("locked_until"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export type UserRow = typeof users.$inferSelect;
+
+/** Signed-in browsers. Only a SHA-256 of the cookie's random token is stored. */
+export const authSessions = pgTable("auth_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdAt: text("created_at").notNull(),
+  expiresAt: text("expires_at").notNull(),
+});

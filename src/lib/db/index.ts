@@ -83,6 +83,29 @@ const MIGRATIONS: string[][] = [
   ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS project_proof JSONB"],
   // Stage 8: saved opportunities.
   ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS saved_opportunities JSONB"],
+  // Accounts: email + password and/or Google sign-in. Each account owns exactly one profile; deleting the
+  // profile ("Delete my data") deletes the account and its sessions too.
+  [
+    `CREATE TABLE IF NOT EXISTS users (
+       id TEXT PRIMARY KEY,
+       profile_id TEXT NOT NULL UNIQUE REFERENCES profiles(id) ON DELETE CASCADE,
+       email TEXT NOT NULL UNIQUE,
+       name TEXT,
+       password_hash TEXT,
+       google_sub TEXT UNIQUE,
+       failed_logins INTEGER NOT NULL DEFAULT 0,
+       locked_until TEXT,
+       created_at TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS auth_sessions (
+       token_hash TEXT PRIMARY KEY,
+       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+       created_at TEXT NOT NULL,
+       expires_at TEXT NOT NULL
+     )`,
+    `CREATE INDEX IF NOT EXISTS auth_sessions_user ON auth_sessions (user_id)`,
+  ],
 ];
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;

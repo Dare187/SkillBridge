@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Pencil, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowRight, LogOut, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
 import { ageBands, educationLevels, isMinor, situations } from "@/lib/about/schema";
 import type { ProfileView } from "@/lib/server/profile-view";
+import type { Me } from "@/components/auth/auth-form";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
@@ -13,6 +14,7 @@ const labelOf = <T extends { id: string; label: string }>(list: readonly T[], id
 
 export function ProfileSettings() {
   const [data, setData] = useState<ProfileView | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -21,7 +23,9 @@ export function ProfileSettings() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      setData(await api<ProfileView>("/api/profile"));
+      const [profile, account] = await Promise.all([api<ProfileView>("/api/profile"), api<Me>("/api/auth/me")]);
+      setData(profile);
+      setMe(account);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "We couldn't load your profile.");
     }
@@ -46,7 +50,7 @@ export function ProfileSettings() {
   }
 
   if (error) return <ErrorState message={error} action={<Button onClick={load}>Try again</Button>} />;
-  if (!data) return <LoadingState message="Loading your profile…" />;
+  if (!data || !me) return <LoadingState message="Loading your profile…" />;
 
   const a = data.about;
   const rows: Array<[string, string | null]> = [
@@ -67,6 +71,8 @@ export function ProfileSettings() {
           <strong className="font-semibold">You&rsquo;re viewing the fictional demo profile.</strong> Leaving the demo deletes Tunde&rsquo;s data and brings back your own profile, if you had one.
         </Notice>
       ) : null}
+
+      {a.demo ? null : <AccountCard me={me} />}
 
       <Card className="p-6 sm:p-8">
         <div className="flex items-center justify-between gap-3">
@@ -118,7 +124,7 @@ export function ProfileSettings() {
       </Card>
 
       <Card className="border-danger/30 p-6 sm:p-8">
-        <h2 className="font-display text-3xl">{a.demo ? "Leave the demo" : "Delete my data"}</h2>
+        <h2 className="font-display text-3xl">{a.demo ? "Leave the demo" : me.user ? "Delete my account" : "Delete my data"}</h2>
         {a.demo ? (
           <form action="/api/demo/exit" method="post" className="mt-5">
             <Button type="submit" variant="secondary">Leave the demo</Button>
@@ -126,7 +132,7 @@ export function ProfileSettings() {
         ) : (
           <>
             <p className="mt-3 text-sm text-espresso-700">
-              Deletes your answers, skills, careers, roadmap, proof of work, uploaded files and imported account data from SkillBridge, and disconnects every connected account. This can&rsquo;t be undone.
+              {me.user ? "Deletes your account and sign-in, and your " : "Deletes your "}answers, skills, careers, roadmap, proof of work, uploaded files and imported account data from SkillBridge, and disconnects every connected account. This can&rsquo;t be undone.
             </p>
             {confirming ? (
               <div className="mt-5 flex flex-wrap items-center gap-3" role="group" aria-label="Confirm deletion">
@@ -137,7 +143,7 @@ export function ProfileSettings() {
               </div>
             ) : (
               <Button variant="secondary" className="mt-5" onClick={() => setConfirming(true)}>
-                <Trash2 className="mr-2 size-4" aria-hidden /> Delete my data
+                <Trash2 className="mr-2 size-4" aria-hidden /> {me.user ? "Delete my account" : "Delete my data"}
               </Button>
             )}
             {deleteError ? <p role="alert" className="mt-3 text-sm text-danger">{deleteError}</p> : null}
@@ -145,5 +151,42 @@ export function ProfileSettings() {
         )}
       </Card>
     </div>
+  );
+}
+
+/** Signed in: who and how, with sign out. Guest: an invitation to keep progress with an account. */
+function AccountCard({ me }: { me: Me }) {
+  const u = me.user;
+  return (
+    <Card tone={u ? "paper" : "sand"} className="p-6 sm:p-8 lg:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-5">
+        <div>
+          <h2 className="font-display text-3xl">{u ? "Your account" : "Keep your progress"}</h2>
+          {u ? (
+            <p className="mt-2 text-sm text-espresso-700" data-testid="account-email">
+              Signed in as <strong className="font-semibold text-espresso">{u.email}</strong>
+              {" · "}
+              {u.google && u.hasPassword ? "Google and password" : u.google ? "Google sign-in" : "Email and password"}
+            </p>
+          ) : (
+            <p className="mt-2 max-w-xl text-sm text-espresso-700">
+              Right now your answers are saved only in this browser. Create a free account to keep them safe and open them on any device.
+            </p>
+          )}
+        </div>
+        {u ? (
+          <form action="/api/auth/logout" method="post">
+            <Button type="submit" variant="secondary">
+              <LogOut aria-hidden /> Sign out
+            </Button>
+          </form>
+        ) : (
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href="/signup?next=/profile">Create account</ButtonLink>
+            <ButtonLink href="/login?next=/profile" variant="secondary">Sign in</ButtonLink>
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }

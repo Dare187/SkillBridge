@@ -40,6 +40,45 @@ function DemoBanner() {
   );
 }
 
+type Account = { email: string; name: string | null } | null;
+
+/** Who is signed in, read once per page load (signing in or out always reloads the page). */
+function useAccount() {
+  const [account, setAccount] = useState<Account | undefined>(undefined);
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setAccount(d?.user ?? null))
+      .catch(() => setAccount(null));
+  }, []);
+  return account;
+}
+
+/** Sign-in link, or the signed-in person's initial leading to My Profile. */
+function AccountButton({ account }: { account: Account | undefined }) {
+  const path = usePathname();
+  if (path === "/login" || path === "/signup") return <span aria-hidden />;
+  if (account === undefined) return <span className="size-10" aria-hidden />;
+  if (!account) {
+    return (
+      <Link href="/login" className="label-caps whitespace-nowrap px-2 py-2 text-espresso-700 transition-colors hover:text-terracotta-700">
+        Sign in
+      </Link>
+    );
+  }
+  const initial = (account.name || account.email).trim().charAt(0).toUpperCase();
+  return (
+    <Link
+      href="/profile"
+      title={`Signed in as ${account.email}`}
+      aria-label={`My account, signed in as ${account.email}`}
+      className="flex size-10 items-center justify-center rounded-full border border-line-strong bg-paper font-display text-lg font-semibold text-espresso transition-colors hover:border-terracotta hover:bg-terracotta-50"
+    >
+      {initial}
+    </Link>
+  );
+}
+
 /** Landing-page menu for phones: the section links and the main call to action. */
 function MarketingMenu() {
   const [open, setOpen] = useState(false);
@@ -96,6 +135,7 @@ function MarketingMenu() {
 export function SiteHeader() {
   const path = usePathname();
   const demo = useDemoFlag();
+  const account = useAccount();
   const marketing = path === "/";
 
   return (
@@ -114,6 +154,7 @@ export function SiteHeader() {
                 ))}
               </nav>
               <div className="flex items-center gap-2">
+                <AccountButton account={account} />
                 <ButtonLink href="/experience" size="sm">
                   <span className="sm:hidden">Start</span>
                   <span className="hidden sm:inline">Discover My Skills</span>
@@ -143,7 +184,7 @@ export function SiteHeader() {
                   );
                 })}
               </nav>
-              <span className="lg:hidden" />
+              <AccountButton account={account} />
             </>
           )}
         </Container>
