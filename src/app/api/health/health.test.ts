@@ -7,11 +7,15 @@ vi.mock("@/lib/db", () => ({ getDb: () => getDb() }));
 
 const { GET } = await import("./route");
 
-afterEach(() => getDb.mockReset());
+afterEach(() => {
+  getDb.mockReset();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe("/api/health", () => {
   it("reports ok when the database answers", async () => {
-    const execute = vi.fn(async () => ({ rows: [{ "?column?": 1 }] }));
+    const execute = vi.fn(async () => ({ rows: [] }));
     getDb.mockResolvedValue({ execute });
     const res = await GET();
     expect(res.status).toBe(200);
@@ -29,7 +33,7 @@ describe("/api/health", () => {
 
   it("returns 503 when the database opened but no longer answers", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    getDb.mockResolvedValue({ execute: vi.fn(async () => Promise.reject(new Error("Connection terminated"))) });
+    getDb.mockResolvedValue({ execute: vi.fn().mockRejectedValue(new Error("Connection terminated")) });
     const res = await GET();
     expect(res.status).toBe(503);
   });
