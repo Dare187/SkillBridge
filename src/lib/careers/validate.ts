@@ -1,4 +1,5 @@
 import { isMinor } from "@/lib/about/schema";
+import { dropUnsupportedFigures, knownFigures } from "@/lib/ai/figures";
 import { skillId } from "@/lib/skills/schema";
 import { ADULT_ROUTE, cleanText, flaggedText, OVERCLAIM } from "@/lib/guards";
 import { careersSchema, difficultyLevels, type Careers, type CareersInput, type Difficulty, type ModelCareers, type Readiness } from "./schema";
@@ -35,6 +36,13 @@ export type ValidatedCareers = { careers: Careers; removedClaims: number };
  */
 export function validateCareers(raw: ModelCareers, input: CareersInput): ValidatedCareers | null {
   let removed = 0;
+  // Text about the person may only use figures they gave us; sentences with any other figure are dropped.
+  const known = knownFigures(JSON.stringify(input));
+  const fromInput = (text: string) => {
+    const out = dropUnsupportedFigures(text, known);
+    removed += out.removed;
+    return out.text;
+  };
   const skills = new Map(input.skills.map((s) => [s.id, s]));
   const haveByName = new Set(input.skills.map((s) => skillId(s.name)));
   const interests = new Set(input.interests.areas);
@@ -46,7 +54,7 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
   for (const p of raw.paths) {
     const title = clean(p.title);
     const id = skillId(title);
-    const texts = { summary: clean(p.summary), whyFit: clean(p.whyFit), styleFit: clean(p.styleFit) };
+    const texts = { summary: clean(p.summary), whyFit: fromInput(clean(p.whyFit)), styleFit: clean(p.styleFit) };
     if (!id || seen.has(id) || title.length < 3 || flagged(title) || Object.values(texts).some((t) => t.length < 10 || flagged(t))) {
       removed++;
       continue;
@@ -55,7 +63,7 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
     const matchedSkills: Careers["paths"][number]["matchedSkills"] = [];
     const used = new Set<string>();
     for (const m of p.matchedSkills) {
-      const how = clean(m.how);
+      const how = fromInput(clean(m.how));
       if (!skills.has(m.skillId) || used.has(m.skillId) || how.length < 5 || flagged(how)) {
         removed++;
         continue;

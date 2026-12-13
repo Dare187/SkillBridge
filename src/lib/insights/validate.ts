@@ -1,3 +1,4 @@
+import { dropUnsupportedFigures, knownFigures } from "@/lib/ai/figures";
 import { validateTraits } from "@/lib/traits/validate";
 import { directionId, insightsSchema, type Insights, type InsightsInput, type ModelInsights, type StyleKey } from "./schema";
 
@@ -24,6 +25,13 @@ export type ValidatedInsights = { insights: Insights; removedClaims: number };
  */
 export function validateInsights(raw: ModelInsights, input: InsightsInput): ValidatedInsights | null {
   let removed = 0;
+  // Figures may only come from what the person gave us; sentences with any other figure are dropped.
+  const known = knownFigures(JSON.stringify(input));
+  const fromInput = (text: string) => {
+    const out = dropUnsupportedFigures(text, known);
+    removed += out.removed;
+    return out.text;
+  };
   const skills = new Map(input.skills.map((s) => [s.id, s]));
   const knownSkills = (ids: string[]) => {
     const unique = [...new Set(ids)];
@@ -38,7 +46,7 @@ export function validateInsights(raw: ModelInsights, input: InsightsInput): Vali
   for (const s of raw.strengths) {
     const skillIds = knownSkills(s.skillIds);
     const title = clean(s.title);
-    const explanation = clean(s.explanation);
+    const explanation = fromInput(clean(s.explanation));
     if (!skillIds.length || flagged(title) || flagged(explanation) || title.length < 3 || explanation.length < 10) {
       removed++;
       continue;
@@ -65,7 +73,7 @@ export function validateInsights(raw: ModelInsights, input: InsightsInput): Vali
     const skillIds = knownSkills(d.skillIds);
     const name = clean(d.name);
     const id = directionId(name);
-    const texts = [name, clean(d.why), clean(d.styleFit), clean(d.stageNote)];
+    const texts = [name, fromInput(clean(d.why)), clean(d.styleFit), clean(d.stageNote)];
     // Capability must rest on skills the person has shown or reported, not only on AI guesses.
     const grounded = skillIds.some((sid) => skills.get(sid)!.type !== "inferred");
     if (!id || seenDirections.has(id) || !grounded || texts.some(flagged) || texts.some((t) => t.length < 3)) {
@@ -87,7 +95,7 @@ export function validateInsights(raw: ModelInsights, input: InsightsInput): Vali
     if (directions.length === 4) break;
   }
 
-  let summary = clean(raw.summary).slice(0, 700);
+  let summary = fromInput(clean(raw.summary)).slice(0, 700);
   if (flagged(summary) || summary.length < 20) {
     removed++;
     summary = "Here is how your skills and the way you like to work fit together, with some directions worth exploring.";

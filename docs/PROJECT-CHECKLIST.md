@@ -105,6 +105,21 @@ Ticked items have been checked or completed. Each major section gets its own pul
 - [x] Proof-of-work projects (finished, self-reported)
 - [x] Manage information and connections (manage links, delete data or leave the demo)
 
-## 9–12
+## 9. AI Intelligence
+
+Live AI was checked with a simulated AI client in automated tests, because no real API key is available in this environment. Demo mode was checked in the browser.
+
+- [x] AI skill discovery works (live request settings, validation, storage)
+- [x] AI skill insights work
+- [x] AI career recommendations work
+- [x] AI roadmap generation works
+- [x] AI proof-of-work recommendations work
+- [x] Every skill has supporting evidence: each quote must appear in what the person shared, and skills without evidence are removed
+- [x] AI can't invent experience or achievements: numbers that aren't in the person's own input (for example "500 customers" or "2 million naira") are removed from skills, insights and careers text
+- [x] Users can correct AI results (confirm, edit, remove, add examples, add skills, re-run); changes stay after a refresh
+- [x] AI errors and unavailable services: refusals, cut-off answers, timeouts, busy or unreachable service and a bad key all show a friendly message, and nothing is saved
+- [x] API keys and AI calls stay on the server (the AI client is server-only, and no client component imports it)
+
+## 10–12
 
 Not started. See the full list in the project brief.

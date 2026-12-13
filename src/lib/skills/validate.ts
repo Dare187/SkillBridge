@@ -1,4 +1,5 @@
 import { applicationInfo, confidenceBand, skillAnalysisSchema, skillId, type ApplicationLevel, type Confidence, type ModelSkillAnalysis, type SkillAnalysis, type SkillType } from "./schema";
+import { dropUnsupportedFigures, knownFigures } from "@/lib/ai/figures";
 import type { EvidenceSource } from "./sources";
 
 const normalise = (s: string) =>
@@ -60,6 +61,7 @@ export function confidenceScore(
  * - confidence is a 0–100 score from the evidence: self-reported tops out at 55 (medium), inferred at 30 (low),
  *   and high (70+) needs demonstrated work with more than one piece of evidence
  * - duplicates are merged by name
+ * - sentences with figures the person never gave (years, counts, percentages) are dropped, so nothing invented is shown
  * Returns null if nothing trustworthy remains.
  */
 export function validateSkillAnalysis(
@@ -68,6 +70,13 @@ export function validateSkillAnalysis(
 ): { analysis: SkillAnalysis; removedClaims: number } | null {
   const byId = new Map(sources.map((s) => [s.id, s]));
   let removed = 0;
+  const known = knownFigures(...sources.map((s) => `${s.label} ${s.text}`));
+  /** Text about the person, without sentences that use figures they never gave. */
+  const grounded = (text: string) => {
+    const out = dropUnsupportedFigures(text, known);
+    removed += out.removed;
+    return out.text;
+  };
   const seen = new Set<string>();
   const skills: SkillAnalysis["skills"] = [];
 
@@ -134,12 +143,14 @@ export function validateSkillAnalysis(
 
     seen.add(id);
     const nextStep = skill.nextStep.trim();
+    const explanation = grounded(skill.explanation.trim());
+    const transferableTo = skill.transferable ? grounded(skill.transferableTo.trim()) : "";
     skills.push({
       id,
       name,
       category: skill.category,
       type,
-      explanation: skill.explanation.trim().slice(0, 500),
+      explanation: (explanation.length >= 10 ? explanation : `Based on what you told us in "${evidence[0].label}".`).slice(0, 500),
       confidence,
       level,
       application,
@@ -148,7 +159,7 @@ export function validateSkillAnalysis(
       nextStep: nextStep.length >= 5 ? nextStep.slice(0, 240) : null,
       hidden: skill.hidden,
       transferable: skill.transferable,
-      transferableTo: skill.transferable && skill.transferableTo.trim().length >= 3 ? skill.transferableTo.trim().slice(0, 200) : null,
+      transferableTo: skill.transferable && transferableTo.length >= 3 ? transferableTo.slice(0, 200) : null,
     });
   }
 
@@ -175,7 +186,7 @@ export function validateSkillAnalysis(
   }
 
   const careerApplications = raw.careerApplications
-    .map((c) => ({ title: c.title.trim(), explanation: c.explanation.trim() }))
+    .map((c) => ({ title: c.title.trim(), explanation: grounded(c.explanation.trim()) }))
     .filter((c) => {
       const ok = c.title.length >= 3 && c.title.length <= 80 && c.explanation.length >= 10 && !ENGAGEMENT.test(c.explanation);
       if (!ok) removed++;
@@ -184,7 +195,7 @@ export function validateSkillAnalysis(
     .map((c) => ({ ...c, explanation: c.explanation.slice(0, 300) }));
 
   const parsed = skillAnalysisSchema.safeParse({
-    summary: raw.summary.trim().slice(0, 800),
+    summary: (grounded(raw.summary.trim()) || "Here are the skills we found in what you told us.").slice(0, 800),
     skills: skills.slice(0, 15),
     moreInfoRequests,
     skillsToDevelop: skillsToDevelop.slice(0, 4),
