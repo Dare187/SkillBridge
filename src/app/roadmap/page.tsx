@@ -11,10 +11,9 @@ export default function RoadmapPage() {
     <Container className="py-12 sm:py-16">
       <JourneyProgress current="roadmap" />
       <PageIntro eyebrow="90-day roadmap" title="Ninety days, one step at a time.">
-        Pick a career path and how much time you have. We&rsquo;ll plan 30 days to learn, 30 days to build something
-        real, and 30 days to get ready for opportunities.
+        Learn, build, then get ready. Tick off tasks as you go. Your progress saves automatically.
       </PageIntro>
-      <div className="mt-12">
+      <div className="mt-10">
         <RoadmapView />
       </div>
     </Container>

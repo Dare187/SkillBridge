@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
 import { readinessInfo, type Readiness } from "@/lib/careers/schema";
-import { hoursOptions, phaseInfo, type HoursPerWeek, type RoadmapProgress, type StoredRoadmap } from "@/lib/roadmap/schema";
+import { hoursOptions, phaseInfo, type HoursPerWeek, type PhaseId, type RoadmapProgress, type RoadmapTask, type StoredRoadmap } from "@/lib/roadmap/schema";
+import { currentPhase, hoursLeft, nextTask, overallProgress, phaseProgress } from "@/lib/roadmap/progress";
 import { cn } from "@/lib/cn";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -46,6 +47,9 @@ export function RoadmapView() {
   const [hours, setHours] = useState<HoursPerWeek>(4);
   const [saving, setSaving] = useState<string | null>(null);
   const [tickError, setTickError] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [viewPhase, setViewPhase] = useState<PhaseId | null>(null);
+  const [showTable, setShowTable] = useState(false);
 
   const load = useCallback(async (forPath?: string) => {
     setLoadError(null);
@@ -56,6 +60,7 @@ export function RoadmapView() {
       setRoadmaps(res.roadmaps ?? []);
       setPathId(res.result?.pathId ?? forPath ?? res.paths?.[0]?.id ?? null);
       setChoosing(!res.result && !!forPath);
+      setViewPhase(null);
       if (res.result) setHours(res.result.hoursPerWeek);
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : "We couldn't load your roadmap.");
@@ -112,6 +117,8 @@ export function RoadmapView() {
 
   async function toggle(taskId: string, done: boolean) {
     if (!data?.progress) return;
+    // Keep the open phase still while ticking, so finishing a phase doesn't jump the page to the next one.
+    if (data.result && !viewPhase) setViewPhase(currentPhase(data.result.roadmap, data.progress.done));
     const previous = data.progress;
     const next = done ? [...previous.done, taskId] : previous.done.filter((t) => t !== taskId);
     setData({ ...data, progress: { ...previous, done: next } });
@@ -120,6 +127,7 @@ export function RoadmapView() {
     try {
       const res = await api<{ progress: RoadmapProgress }>("/api/analysis/roadmap/progress", { method: "PUT", body: { roadmapId: previous.roadmapId, taskId, done } });
       setData((d) => (d ? { ...d, progress: res.progress } : d));
+      setSavedAt(Date.now());
     } catch (e) {
       setData((d) => (d ? { ...d, progress: previous } : d));
       setTickError(e instanceof ApiError ? e.message : "That didn't save. Please try again.");
@@ -145,8 +153,7 @@ export function RoadmapView() {
   const demoBanner =
     data.mode === "demo" ? (
       <Notice tone="gold" className="mb-8">
-        <strong className="font-semibold">Demo roadmap.</strong> The AI isn&rsquo;t connected yet, so this plan comes
-        from simple rules. Once the AI key is added, you&rsquo;ll get a more personal plan.
+        <strong className="font-semibold">Demo mode.</strong> Live AI isn&rsquo;t switched on, so this plan comes from simple rules.
       </Notice>
     ) : null;
 
@@ -195,7 +202,7 @@ export function RoadmapView() {
       </fieldset>
       <fieldset className="mt-8">
         <legend className="font-display text-3xl">How much time each week?</legend>
-        <p className="mt-1 text-sm text-muted">Be honest. A small plan you keep up beats a big one you drop.</p>
+        <p className="mt-1 text-sm text-muted">A small plan you keep up beats a big one you drop.</p>
         <div className="mt-4 flex flex-wrap gap-3">
           {hoursOptions.map((h) => (
             <label
@@ -254,8 +261,8 @@ export function RoadmapView() {
           })}
         </div>
         {missing.length && data.result && !choosing ? (
-          <Button variant="secondary" className="mt-4" onClick={() => makeOthers(missing)}>
-            Make the other {missing.length === 1 ? "roadmap" : `${missing.length} roadmaps`} ({hoursLabel(hours)} a week)
+          <Button variant="secondary" className="mt-4 h-auto min-h-10 max-w-full whitespace-normal py-2 text-center" onClick={() => makeOthers(missing)} title={`${hoursLabel(hours)} a week`}>
+            Make the other {missing.length === 1 ? "roadmap" : `${missing.length} roadmaps`}
           </Button>
         ) : null}
       </nav>
@@ -276,10 +283,13 @@ export function RoadmapView() {
   }
 
   const { roadmap, pathTitle, hoursPerWeek, removedClaims, createdAt } = data.result;
-  const done = new Set(data.progress?.done ?? []);
-  const allTasks = roadmap.phases.flatMap((p) => p.weeks.flatMap((w) => w.tasks));
-  const doneCount = allTasks.filter((t) => done.has(t.id)).length;
-  const percent = allTasks.length ? Math.round((doneCount / allTasks.length) * 100) : 0;
+  const doneIds = data.progress?.done ?? [];
+  const done = new Set(doneIds);
+  const overall = overallProgress(roadmap, doneIds);
+  const phases = phaseProgress(roadmap, doneIds);
+  const next = nextTask(roadmap, doneIds);
+  const openPhase = viewPhase ?? currentPhase(roadmap, doneIds);
+  const phase = roadmap.phases.find((p) => p.phase === openPhase) ?? roadmap.phases[0];
 
   return (
     <div>
@@ -295,190 +305,180 @@ export function RoadmapView() {
         </Notice>
       ) : null}
 
-      <div className="rounded-[var(--radius-card)] bg-espresso p-8 text-ivory sm:p-10">
-        <p className="label-caps text-terracotta">Your roadmap · {hoursLabel(hoursPerWeek)} a week</p>
-        <h2 className="mt-3 font-display text-4xl text-ivory sm:text-5xl">{pathTitle}</h2>
-        <p className="mt-4 max-w-3xl text-lg leading-relaxed text-beige">{roadmap.intro}</p>
-        <div className="mt-8 max-w-xl">
-          <div className="flex items-baseline justify-between text-sm">
-            <span className="text-beige">Progress</span>
+      <div className="rounded-[var(--radius-card)] bg-espresso p-6 text-ivory sm:p-8">
+        <p className="label-caps text-terracotta">Your 90-day plan · {hoursLabel(hoursPerWeek)} a week</p>
+        <h2 className="mt-2 font-display text-3xl text-ivory sm:text-4xl">{pathTitle}</h2>
+        <div className="mt-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
             <span data-testid="roadmap-progress" className="font-semibold text-ivory">
-              {doneCount} of {allTasks.length} tasks · {percent}%
+              {overall.done} of {overall.total} tasks done · {overall.percent}%
             </span>
+            <span className="text-beige">About {hoursLeft(roadmap, doneIds)} hours left</span>
           </div>
-          <div
-            className="mt-2 h-2 overflow-hidden rounded-full bg-espresso-700"
-            role="progressbar"
-            aria-label="Roadmap progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-          >
-            <div className="h-full rounded-full bg-sage transition-all" style={{ width: `${percent}%` }} />
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-espresso-700" role="progressbar" aria-label="Roadmap progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall.percent}>
+            <div className="h-full rounded-full bg-sage transition-all" style={{ width: `${overall.percent}%` }} />
           </div>
         </div>
       </div>
 
-      {tickError ? <div className="mt-6"><ErrorState title="Not saved" message={tickError} /></div> : null}
-
-      {(() => {
-        const next = roadmap.phases.flatMap((p) => p.weeks.flatMap((w) => w.tasks.map((t) => ({ ...t, week: w.week })))).find((t) => !done.has(t.id));
-        if (!next) return <Notice tone="gold" className="mt-6">Every task is ticked. Well done: add your work to Proof of Work and look at opportunities.</Notice>;
-        return (
-          <div data-testid="next-action" className="mt-6 flex flex-col gap-4 rounded-[var(--radius-card)] border border-terracotta/40 bg-terracotta-50 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="label-caps text-terracotta-700">Next recommended action · Week {next.week}</p>
-              <p className="mt-1 font-semibold text-espresso">{next.title}</p>
-              <p className="mt-1 text-sm text-espresso-700">{next.detail}</p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              {next.kind === "build" || next.kind === "share" ? (
-                <ButtonLink href="/proof-of-work" variant="secondary">
-                  Project instructions
-                </ButtonLink>
-              ) : null}
-              <Button onClick={() => toggle(next.id, true)} disabled={saving === next.id}>
-                Mark done
-              </Button>
-            </div>
-          </div>
-        );
-      })()}
-
-      <details className="mt-8 group">
-        <summary className="cursor-pointer text-sm font-semibold text-terracotta-700">See the plan as a table</summary>
-        <div className="mt-4">
-          <RoadmapTable roadmap={roadmap} />
-        </div>
-      </details>
-      <p className="mt-6 max-w-3xl text-sm text-muted">
-        Ninety days builds a solid start, not expertise. Keep going after the plan ends, and pick roles that match where you really are.
+      <p role="status" aria-live="polite" className="mt-3 min-h-5 text-right text-xs text-muted">
+        {saving ? "Saving…" : savedAt ? "Saved" : ""}
       </p>
+      {tickError ? <div className="mb-4"><ErrorState title="Not saved" message={tickError} /></div> : null}
 
-      <ol className="mt-10 space-y-10">
-        {roadmap.phases.map((phase, i) => {
-          const info = phaseInfo[phase.phase];
-          const phaseTasks = phase.weeks.flatMap((w) => w.tasks);
-          const phaseDone = phaseTasks.every((t) => done.has(t.id));
+      {next ? (
+        <div data-testid="next-action" className="rounded-[var(--radius-card)] border border-terracotta/40 bg-terracotta-50 p-5 sm:p-6">
+          <p className="label-caps text-terracotta-700">Next task · Week {next.week} · {phaseInfo[next.phase].label}</p>
+          <p className="mt-2 font-display text-2xl leading-tight text-espresso">{next.title}</p>
+          <p className="mt-2 text-sm leading-relaxed text-espresso-700">{next.detail}</p>
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+            <span className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden /> {hoursLabel(next.hours)}</span>
+            <span>You&rsquo;ll have: {next.output}</span>
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button onClick={() => toggle(next.id, true)} disabled={saving === next.id}>
+              <Check className="size-4" aria-hidden /> Mark done
+            </Button>
+            {next.kind === "build" || next.kind === "share" ? (
+              <ButtonLink href="/proof-of-work" variant="secondary">
+                Project instructions
+              </ButtonLink>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <Notice tone="sage">Every task is done. Well done! Add your work to Proof of Work and look at opportunities.</Notice>
+      )}
+
+      <div className="mt-10 grid grid-cols-3 gap-2" role="tablist" aria-label="Roadmap phases">
+        {phases.map((p, i) => {
+          const active = p.phase === phase.phase;
+          const complete = p.total > 0 && p.done === p.total;
           return (
-            <li key={phase.phase} data-phase={phase.phase}>
-              <Card className="p-6 sm:p-8">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <p className="label-caps text-terracotta-700">
-                      Phase {i + 1} · {info.days}
-                    </p>
-                    <h3 className="mt-2 font-display text-4xl">{info.label}</h3>
-                  </div>
-                  {phaseDone ? <Badge tone="sage">Completed</Badge> : null}
-                </div>
-                <p className="mt-3 max-w-3xl leading-relaxed text-espresso-700">{phase.goal}</p>
-
-                <ol className="mt-8 space-y-6">
-                  {phase.weeks.map((w) => (
-                    <li key={w.week} className="border-l-2 border-beige pl-5">
-                      <p className="text-sm font-semibold text-espresso">
-                        Week {w.week} <span className="font-normal text-muted">· {w.focus}</span>
-                      </p>
-                      <ul className="mt-3 space-y-3">
-                        {w.tasks.map((t) => {
-                          const checked = done.has(t.id);
-                          return (
-                            <li key={t.id} data-task={t.id}>
-                              <label
-                                className={cn(
-                                  "flex cursor-pointer gap-4 rounded-[var(--radius-control)] border p-4 transition-colors",
-                                  checked ? "border-sage/50 bg-sage/10" : "border-line bg-paper hover:border-taupe",
-                                )}
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="peer sr-only"
-                                  checked={checked}
-                                  disabled={saving === t.id}
-                                  onChange={(e) => toggle(t.id, e.target.checked)}
-                                  aria-label={`Mark "${t.title}" as done`}
-                                />
-                                <span
-                                  aria-hidden
-                                  className={cn(
-                                    "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border peer-focus-visible:ring-2 peer-focus-visible:ring-terracotta",
-                                    checked ? "border-sage bg-sage text-white" : "border-taupe bg-white",
-                                  )}
-                                >
-                                  {checked ? <Check className="size-3.5" /> : null}
-                                </span>
-                                <span className="min-w-0">
-                                  <span className={cn("block font-semibold text-espresso", checked && "line-through decoration-sage/60")}>{t.title}</span>
-                                  <span className="mt-1 block text-sm leading-relaxed text-espresso-700">{t.detail}</span>
-                                  <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-                                    <Badge tone="neutral">{kindLabel[t.kind]}</Badge>
-                                    <Badge tone={t.skillKind === "gap" ? "terracotta" : "sage"}>
-                                      {t.skillKind === "gap" ? "Building" : "Using"}: {t.skill}
-                                    </Badge>
-                                    <span>{hoursLabel(t.hours)}</span>
-                                    <span>· You&rsquo;ll have: {t.output}</span>
-                                  </span>
-                                </span>
-                              </label>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </li>
-                  ))}
-                </ol>
-
-                <div className="mt-8 rounded-[var(--radius-control)] bg-ivory p-4 text-sm text-espresso-700">
-                  <p>
-                    <span className="font-semibold text-espresso">Milestone: </span>
-                    {phase.milestone}
-                  </p>
-                  {phase.successIndicators.length ? (
-                    <div className="mt-2">
-                      <span className="font-semibold text-espresso">You&rsquo;ll know it&rsquo;s working when: </span>
-                      <ul className="mt-1 list-disc pl-5">
-                        {phase.successIndicators.map((t) => (
-                          <li key={t}>{t}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                </div>
-              </Card>
-            </li>
+            <button
+              key={p.phase}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls="roadmap-phase"
+              data-phase-tab={p.phase}
+              onClick={() => setViewPhase(p.phase)}
+              className={cn(
+                "rounded-[var(--radius-control)] border px-3 py-3 text-left transition-colors sm:px-4",
+                active ? "border-espresso bg-espresso text-ivory" : "border-line bg-paper hover:border-line-strong",
+              )}
+            >
+              <span className={cn("label-caps block text-[0.65rem]", active ? "text-terracotta" : "text-muted")}>Phase {i + 1}</span>
+              <span className={cn("mt-1 block font-display text-lg leading-tight sm:text-2xl", active ? "text-ivory" : "text-espresso")}>{p.label}</span>
+              <span className={cn("mt-1 flex items-center gap-1 text-xs", active ? "text-beige" : complete ? "text-sage-700" : "text-muted")}>
+                {complete ? <Check className="size-3" aria-hidden /> : null}
+                {p.done}/{p.total}
+              </span>
+            </button>
           );
         })}
-      </ol>
-
-      <div className="mt-10 flex flex-col gap-4 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted">
-          Made {new Date(createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.
-          {removedClaims > 0
-            ? ` We left out ${removedClaims} step${removedClaims === 1 ? "" : "s"} that didn't fit your time, age or skills.`
-            : ""}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <ButtonLink href="/careers" variant="secondary">
-            My career paths
-          </ButtonLink>
-          <ButtonLink href="/report" variant="secondary">
-            Full career report
-          </ButtonLink>
-          <Button variant="secondary" onClick={() => setChoosing(true)}>
-            Change time or remake
-          </Button>
-        </div>
       </div>
-      <div className="mt-8 flex flex-col items-start gap-4 rounded-[var(--radius-card)] bg-terracotta-deep p-8 text-ivory sm:flex-row sm:items-center sm:justify-between">
+
+      <section id="roadmap-phase" role="tabpanel" data-phase={phase.phase} aria-label={`${phaseInfo[phase.phase].label}, ${phaseInfo[phase.phase].days}`}>
+        <Card className="mt-3 p-5 sm:p-7">
+          <p className="text-sm text-muted">{phaseInfo[phase.phase].days}</p>
+          <p className="mt-1 leading-relaxed text-espresso">{phase.goal}</p>
+
+          <ol className="mt-6 space-y-6">
+            {phase.weeks.map((w) => (
+              <li key={w.week}>
+                <p className="text-sm font-semibold text-espresso">
+                  Week {w.week} <span className="font-normal text-muted">· {w.focus}</span>
+                </p>
+                <ul className="mt-2 divide-y divide-line rounded-[var(--radius-control)] border border-line bg-paper">
+                  {w.tasks.map((t) => (
+                    <TaskRow key={t.id} task={t} checked={done.has(t.id)} busy={saving === t.id} onToggle={(v) => toggle(t.id, v)} />
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+
+          <p className="mt-6 rounded-[var(--radius-control)] bg-ivory px-4 py-3 text-sm text-espresso-700">
+            <span className="font-semibold text-espresso">By the end: </span>
+            {phase.milestone}
+          </p>
+        </Card>
+      </section>
+
+      <div className="mt-8 flex flex-col gap-4 rounded-[var(--radius-card)] bg-terracotta-deep p-6 text-ivory sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div>
-          <p className="font-display text-3xl">Turn it into proof.</p>
-          <p className="mt-1 text-sm text-beige">Practical projects for your Build phase, with proof you can show employers.</p>
+          <p className="font-display text-2xl sm:text-3xl">Turn it into proof.</p>
+          <p className="mt-1 text-sm text-beige">Practical projects you can show employers.</p>
         </div>
         <ButtonLink href="/proof-of-work" variant="inverse">
           See my projects
         </ButtonLink>
       </div>
+
+      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <button type="button" className="font-semibold text-terracotta-700 underline-offset-4 hover:underline" onClick={() => setChoosing(true)}>
+          Change time or remake
+        </button>
+        <a href="/careers" className="font-semibold text-terracotta-700 underline-offset-4 hover:underline">My career paths</a>
+        <button type="button" className="font-semibold text-muted underline-offset-4 hover:text-espresso hover:underline" aria-expanded={showTable} onClick={() => setShowTable((v) => !v)}>
+          {showTable ? "Hide the whole plan" : "See the whole plan as a table"}
+        </button>
+      </div>
+      {showTable ? (
+        <div className="mt-4">
+          <RoadmapTable roadmap={roadmap} />
+        </div>
+      ) : null}
+      <p className="mt-6 text-xs text-muted">
+        Made {new Date(createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}. Ninety days builds a solid start, not expertise.
+        {removedClaims > 0 ? ` We left out ${removedClaims} step${removedClaims === 1 ? "" : "s"} that didn't fit your time, age or skills.` : ""}
+      </p>
     </div>
+  );
+}
+
+/** One task: tick box, title and time, with the instructions and expected result one tap away. */
+function TaskRow({ task: t, checked, busy, onToggle }: { task: RoadmapTask; checked: boolean; busy: boolean; onToggle: (done: boolean) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li data-task={t.id} className={cn("px-4 py-3", checked && "bg-sage/10")}>
+      <div className="flex items-start gap-3">
+        <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="peer sr-only"
+            checked={checked}
+            disabled={busy}
+            onChange={(e) => onToggle(e.target.checked)}
+            aria-label={`Mark "${t.title}" as done`}
+          />
+          <span
+            aria-hidden
+            className={cn(
+              "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border peer-focus-visible:ring-2 peer-focus-visible:ring-terracotta",
+              checked ? "border-sage bg-sage text-white" : "border-taupe bg-white",
+            )}
+          >
+            {checked ? <Check className="size-3.5" /> : null}
+          </span>
+          <span className={cn("font-medium leading-snug text-espresso", checked && "text-muted line-through decoration-sage/60")}>{t.title}</span>
+        </label>
+        <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs text-muted">{hoursLabel(t.hours)}</span>
+      </div>
+      <button type="button" className="ml-8 mt-1 text-xs font-semibold text-terracotta-700 underline-offset-4 hover:underline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {open ? "Hide" : "How to do it"}
+      </button>
+      {open ? (
+        <div className="ml-8 mt-2 space-y-1.5 text-sm text-espresso-700">
+          <p>{t.detail}</p>
+          <p><span className="font-semibold text-espresso">You&rsquo;ll have: </span>{t.output}</p>
+          <p className="flex flex-wrap gap-2 text-xs">
+            <Badge tone="neutral">{kindLabel[t.kind]}</Badge>
+            <Badge tone={t.skillKind === "gap" ? "terracotta" : "sage"}>{t.skillKind === "gap" ? "Building" : "Using"}: {t.skill}</Badge>
+          </p>
+        </div>
+      ) : null}
+    </li>
   );
 }
