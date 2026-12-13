@@ -340,7 +340,7 @@ export function RoadmapView() {
               <Check className="size-4" aria-hidden /> Mark done
             </Button>
             {next.kind === "build" || next.kind === "share" ? (
-              <ButtonLink href="/proof-of-work" variant="secondary">
+              <ButtonLink href={`/proof-of-work?path=${encodeURIComponent(data.result.pathId)}`} variant="secondary">
                 Project instructions
               </ButtonLink>
             ) : null}
@@ -411,7 +411,7 @@ export function RoadmapView() {
           <p className="font-display text-2xl sm:text-3xl">Turn it into proof.</p>
           <p className="mt-1 text-sm text-beige">Practical projects you can show employers.</p>
         </div>
-        <ButtonLink href="/proof-of-work" variant="inverse">
+        <ButtonLink href={`/proof-of-work?path=${encodeURIComponent(data.result.pathId)}`} variant="inverse">
           See my projects
         </ButtonLink>
       </div>

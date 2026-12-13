@@ -11,9 +11,11 @@ import { buildDemoProjects } from "@/lib/proof/demo";
 import { buildProjectsUserMessage, PROJECTS_SYSTEM_PROMPT } from "@/lib/proof/prompt";
 import {
   hasProof,
+  isCompleted,
   modelProjectsSchema,
   proofEntrySchema,
   projectProofSchema,
+  type ArchivedProof,
   type ModelProjects,
   type ProjectProof,
   type ProjectsInput,
@@ -40,6 +42,10 @@ export class ProofError extends Error {
 export async function projectsInput(row: ProfileRow, pathId?: string): Promise<{ input: ProjectsInput; careersCreatedAt: string } | null> {
   const careers = await latestCareers(row.id);
   if (!careers) return null;
+  // A path asked for by the page (often from a URL) must be one of this person's own paths.
+  if (pathId !== undefined && !careers.careers.paths.some((p) => p.id === pathId)) {
+    throw new ProofError("That career path isn't in your list. Pick one of your career paths.", 404);
+  }
   const wanted = pathId ?? (await latestRoadmap(row.id))?.pathId;
   const path = careers.careers.paths.find((p) => p.id === wanted) ?? careers.careers.paths[0];
   if (!path) return null;
@@ -61,22 +67,73 @@ export async function latestProjects(profileId: string): Promise<StoredProjects 
 
 export type ProofView = Record<string, ProofEntry & { files: UploadView[] }>;
 
+type StoredProof = { projectsId: string | null; items: ProjectProof["items"]; archive: ArchivedProof[] };
+
+/** The saved proof record. Older records (before steps and the archive) load with empty defaults. */
+export function storedProof(row: Pick<ProfileRow, "projectProof">): StoredProof {
+  const parsed = projectProofSchema.safeParse(row.projectProof);
+  return parsed.success ? parsed.data : { projectsId: null, items: {}, archive: [] };
+}
+
+const proofUploads = async (profileId: string) => new Map((await listUploads(profileId)).filter((u) => u.kind === "proof").map((u) => [u.id, u]));
+
+/** Drop files that no longer exist; a project marked done whose proof was removed goes back to in progress. */
+function settle(entry: ProofEntry, files: Map<string, UploadView>, stepCount: number): ProofEntry & { files: UploadView[] } {
+  const kept = entry.uploadIds.filter((id) => files.has(id));
+  const stepsDone = [...new Set(entry.stepsDone)].filter((i) => i < stepCount).sort((a, b) => a - b);
+  const fixed = { ...entry, uploadIds: kept, stepsDone };
+  if (fixed.status === "done" && !hasProof(fixed)) fixed.status = "in-progress";
+  return { ...fixed, files: kept.map((id) => files.get(id)!) };
+}
+
 /** The person's proof for the current projects, with files that still exist. */
 export async function proofFor(row: ProfileRow, projects: StoredProjects | null): Promise<ProofView> {
   if (!projects) return {};
-  const parsed = projectProofSchema.safeParse(row.projectProof);
-  const items = parsed.success && parsed.data.projectsId === projects.id ? parsed.data.items : {};
-  const files = new Map((await listUploads(row.id)).filter((u) => u.kind === "proof").map((u) => [u.id, u]));
+  const stored = storedProof(row);
+  const items = stored.projectsId === projects.id ? stored.items : {};
+  const files = await proofUploads(row.id);
   const view: ProofView = {};
-  for (const p of projects.projects.projects) {
-    const entry = proofEntrySchema.parse(items[p.id] ?? {});
-    const kept = entry.uploadIds.filter((id) => files.has(id));
-    const fixed = { ...entry, uploadIds: kept };
-    // A project marked done whose proof was removed goes back to in progress.
-    if (fixed.status === "done" && !hasProof(fixed)) fixed.status = "in-progress";
-    view[p.id] = { ...fixed, files: kept.map((id) => files.get(id)!) };
-  }
+  for (const p of projects.projects.projects) view[p.id] = settle(proofEntrySchema.parse(items[p.id] ?? {}), files, p.steps.length);
   return view;
+}
+
+export type CompletedProject = {
+  id: string;
+  title: string;
+  summary: string;
+  pathTitle: string;
+  skills: string[];
+  note: string;
+  link: string | null;
+  files: UploadView[];
+  completedAt: string | null;
+};
+
+/** Finished projects with proof, for My Profile: the current list first, then finished work from earlier lists. */
+export async function completedProjects(row: ProfileRow): Promise<CompletedProject[]> {
+  const projects = await latestProjects(row.id);
+  const stored = storedProof(row);
+  const files = await proofUploads(row.id);
+  const out: CompletedProject[] = [];
+  if (projects) {
+    const view = await proofFor(row, projects);
+    for (const p of projects.projects.projects) {
+      const e = view[p.id];
+      if (!e || !isCompleted(e)) continue;
+      out.push({ id: `${projects.id}:${p.id}`, title: p.title, summary: p.summary, pathTitle: projects.pathTitle, skills: p.skills.map((s) => s.skill), note: e.note, link: e.link, files: e.files, completedAt: e.updatedAt });
+    }
+  }
+  for (const a of stored.archive) {
+    if (projects && a.projectsId === projects.id) continue;
+    const e = settle(a.entry, files, 6);
+    if (!isCompleted(e)) continue;
+    out.push({ id: `${a.projectsId}:${a.projectId}`, title: a.title, summary: a.summary, pathTitle: a.pathTitle, skills: a.skills, note: e.note, link: e.link, files: e.files, completedAt: e.updatedAt });
+  }
+  return out;
+}
+
+async function saveProof(row: ProfileRow, proof: StoredProof & { projectsId: string }, updatedAt: string) {
+  await (await getDb()).update(schema.profiles).set({ projectProof: proof satisfies ProjectProof, updatedAt }).where(eq(schema.profiles.id, row.id));
 }
 
 /** Save the person's own proof for one project. Links and files from under-18s need a guardian's agreement first. */
@@ -108,7 +165,15 @@ export async function updateProof(row: ProfileRow, update: ProofUpdate): Promise
     if (ids.length > entry.uploadIds.length && !sharing) throw new ProofError("Ask a parent or guardian to agree before you share files.", 403);
     // A file belongs to one project only.
     for (const [pid, e] of Object.entries(current)) if (pid !== update.projectId && ids.some((id) => e.uploadIds.includes(id))) throw new ProofError("That file is already used for another project.", 409);
+    if (storedProof(row).archive.some((a) => ids.some((id) => a.entry.uploadIds.includes(id)))) throw new ProofError("That file is already used for another project.", 409);
     next.uploadIds = ids;
+  }
+  if (update.stepsDone !== undefined) {
+    const steps = projects.projects.projects.find((p) => p.id === update.projectId)!.steps.length;
+    if (update.stepsDone.some((i) => i >= steps)) throw new ProofError("That step isn't in this project.", 422);
+    next.stepsDone = [...new Set(update.stepsDone)].sort((a, b) => a - b);
+    // Ticking a step starts the project; it never finishes it.
+    if (next.status === "not-started" && next.stepsDone.length) next.status = "in-progress";
   }
   if (update.status !== undefined) next.status = update.status;
   if (next.status === "done" && !hasProof(next)) {
@@ -124,11 +189,9 @@ export async function updateProof(row: ProfileRow, update: ProofUpdate): Promise
     items[pid] = rest;
   }
   items[update.projectId] = next;
-  await (await getDb())
-    .update(schema.profiles)
-    .set({ projectProof: { projectsId: projects.id, items } satisfies ProjectProof, updatedAt: next.updatedAt })
-    .where(eq(schema.profiles.id, row.id));
-  return proofFor({ ...row, projectProof: { projectsId: projects.id, items } }, projects);
+  const proof = { projectsId: projects.id, items, archive: storedProof(row).archive };
+  await saveProof(row, proof, next.updatedAt);
+  return proofFor({ ...row, projectProof: proof }, projects);
 }
 
 async function runsToday(profileId: string): Promise<number> {
@@ -157,8 +220,64 @@ async function callModel(input: ProjectsInput): Promise<ModelProjects | null> {
   return response.parsed_output ?? null;
 }
 
+/** Before a new project list replaces the old one, keep the old list's finished work so it still shows on My Profile. */
+async function archiveFinished(row: ProfileRow, old: StoredProjects | null, now: string) {
+  if (!old) return;
+  const stored = storedProof(row);
+  if (stored.projectsId !== old.id) return;
+  const view = await proofFor(row, old);
+  const finished: ArchivedProof[] = [];
+  for (const p of old.projects.projects) {
+    const e = view[p.id];
+    if (!e || !isCompleted(e)) continue;
+    const { files: _f, ...entry } = e;
+    void _f;
+    finished.push({ projectsId: old.id, projectId: p.id, pathTitle: old.pathTitle, title: p.title, summary: p.summary, skills: p.skills.map((s) => s.skill), entry });
+  }
+  // Nothing is ever trimmed. Re-archiving the same list replaces its own entries rather than duplicating them.
+  const archive = [...finished, ...stored.archive.filter((a) => a.projectsId !== old.id)];
+  await saveProof(row, { projectsId: old.id, items: stored.items, archive }, now);
+}
+
+/**
+ * Concurrent runs:
+ * - the same person and the same career path share one job, so a refresh or a double click can't make two lists;
+ * - different paths for the same person wait their turn, so each gets its own path's projects and each run
+ *   sees (and archives) the list the previous one made.
+ */
+const inflight = new Map<string, Promise<StoredProjects>>();
+const queues = new Map<string, Promise<unknown>>();
+
+const freshRow = async (id: string): Promise<ProfileRow> => {
+  const [row] = await (await getDb()).select().from(schema.profiles).where(eq(schema.profiles.id, id));
+  if (!row) throw new ProofError("Please tell us what you've done first.", 409);
+  return row;
+};
+
 /** Suggest projects for a career path. Reuses the latest ones when nothing changed. */
 export async function runProjects(row: ProfileRow, { pathId, force = false }: { pathId?: string; force?: boolean } = {}): Promise<StoredProjects> {
+  // Resolve (and check) the path first, so the key names the real path, whether it was asked for or defaulted.
+  const found = await projectsInput(row, pathId);
+  if (!found) throw new AiError("Projects not ready", "See your career paths first, then we can suggest projects.", 409);
+  const resolved = found.input.path.id;
+  const key = `${row.id}:${resolved}`;
+  const running = inflight.get(key);
+  if (running) return running;
+
+  const previous = queues.get(row.id) ?? Promise.resolve();
+  // Each job reloads the profile, since the job before it may have changed the saved proof.
+  const job = previous.catch(() => undefined).then(async () => makeProjects(await freshRow(row.id), { pathId: resolved, force }));
+  const settled = job.catch(() => undefined);
+  inflight.set(key, job);
+  queues.set(row.id, settled);
+  void settled.then(() => {
+    if (inflight.get(key) === job) inflight.delete(key);
+    if (queues.get(row.id) === settled) queues.delete(row.id);
+  });
+  return job;
+}
+
+async function makeProjects(row: ProfileRow, { pathId, force = false }: { pathId?: string; force?: boolean }): Promise<StoredProjects> {
   const found = await projectsInput(row, pathId);
   if (!found) throw new AiError("Projects not ready", "See your career paths first, then we can suggest projects.", 409);
   const { input, careersCreatedAt } = found;
@@ -199,6 +318,7 @@ export async function runProjects(row: ProfileRow, { pathId, force = false }: { 
     createdAt: new Date().toISOString(),
     removedClaims: validated.removedClaims,
   };
+  await archiveFinished(row, existing, stored.createdAt);
   await (await getDb())
     .insert(schema.analyses)
     .values({ id: randomUUID(), profileId: row.id, kind: KIND, mode, inputHash: `${input.path.id}:${careersCreatedAt}`, data: stored, createdAt: stored.createdAt });

@@ -8,6 +8,7 @@ import type { ProfileView } from "@/lib/server/profile-view";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
+import { ProofOfWorkCard } from "./proof-of-work-card";
 
 const labelOf = <T extends { id: string; label: string }>(list: readonly T[], id: string | null) => list.find((x) => x.id === id)?.label ?? null;
 
@@ -110,6 +111,8 @@ export function ProfileSettings() {
           <ButtonLink href="/experience?step=activities" variant="secondary">Edit activities</ButtonLink>
         </div>
       </Card>
+
+      <ProofOfWorkCard />
 
       <Card className="p-6 sm:p-8">
         <h2 className="font-display text-3xl">Your career report</h2>
