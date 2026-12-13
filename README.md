@@ -61,7 +61,8 @@ AI runs only on the server (`src/lib/ai/client.ts`, `src/lib/server/skills-servi
   - Security: single-use OAuth state (hashed, bound to the visitor and platform, 10-minute expiry), PKCE,
     fixed redirect URIs, start via POST only, tokens encrypted with AES-256-GCM and never sent to the browser,
     refresh where supported, revoke on disconnect, and disconnect deletes imported data, including evidence
-    quotes in saved analyses. Logs never include tokens.
+    quotes in saved analyses; insights and career paths built on the account are withdrawn and roadmaps and
+    projects marked out of date (see `docs/INTEGRATIONS.md`). Logs never include tokens.
 - Age is collected at onboarding (no minimum age). Under-18s need a parent's or guardian's agreement before
   they can upload files or add links (Nigeria Data Protection Act 2023); this is enforced on the server.
 

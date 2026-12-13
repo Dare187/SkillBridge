@@ -136,6 +136,7 @@ There are no real GitHub or Google app credentials in this environment. The conn
 - [x] Platforms needing approval or without access are explained one by one, with a link to add instead; a platform without server keys says "Not switched on" (not "Coming soon")
 - [x] Users can disconnect accounts (Connect step; the profile links there), with a confirmation
 - [x] Disconnecting deletes the tokens, imported data and pending sign-in attempts, removes the account's evidence from saved skills, and replaces the text written from it; a skill left without concrete evidence is no longer "demonstrated"
+- [x] Results built on a disconnected account are no longer presented as current (only those made since the account was first used). Insights and career paths: AI text deleted, shown as removed until made again. Roadmaps and projects: marked out of date with a notice, sentences naming the account removed, skills only the account supported moved to "to build", never reused, left out of the report. Roadmap progress, project proof and evidence from other sources are kept. Details in `docs/INTEGRATIONS.md` ("What disconnecting deletes and invalidates"); regression tests in `connect-routes.test.ts`
 - [x] Never requests passwords: no password field anywhere, sign-in happens on the platform's own page, and links with credentials are rejected
 - [x] Connections are skippable ("Skip for now"), and turned off on the fictional demo profile
 - [x] Followers, likes, views and stars are never requested or used

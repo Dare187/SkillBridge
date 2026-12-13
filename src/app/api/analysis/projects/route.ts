@@ -20,7 +20,8 @@ export async function GET() {
     paths: careers?.careers.paths.map((p) => ({ id: p.id, title: p.title })) ?? [],
     suggestedPathId: roadmap?.pathId ?? careers?.careers.paths[0]?.id ?? null,
     canShare: canShareEvidence(profileAbout(row)),
-    stale: !!result && (!careers || result.careersCreatedAt !== careers.createdAt),
+    stale: !!result && (!!result.withdrawn || !careers || result.careersCreatedAt !== careers.createdAt),
+    withdrawn: result?.withdrawn ?? null,
     mode: aiMode(),
   });
 }

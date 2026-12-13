@@ -49,14 +49,52 @@ All values go in server environment variables (see `.env.example`). None of them
 - **Revoked or missing access:**
   - Revoked or expired access shows "Needs reconnecting", and that account's data stops being used.
   - An unticked YouTube permission is reported as a missing permission, and nothing is connected.
-- **Disconnecting:**
-  - Access is revoked at the platform (best effort), and the tokens and imported data are deleted.
-  - The account's evidence is removed from saved skills analyses, and the AI text written from it is replaced with neutral wording.
-  - A skill left without concrete evidence is no longer marked "demonstrated".
+- **Disconnecting:** see "What disconnecting deletes and invalidates" below.
 - **Who can connect:**
   - Under-18s need a parent's or guardian's agreement first.
   - The fictional demo profile can't connect accounts.
 - **What's never used:** follower, like, view or star counts are never requested or used as evidence.
+
+## What disconnecting deletes and invalidates
+
+The same clean-up runs when YouTube data passes its 30-day limit (for skills analyses older than that).
+Code: `disconnect` and `stripAccountEvidence` in `src/lib/server/connections.ts`, and `src/lib/server/withdraw.ts`.
+
+**Deleted:**
+
+- The connection: access and refresh tokens, imported repositories, videos and profile details. Access is also revoked at the platform (best effort; if the platform can't be reached, everything is still deleted here).
+- Any sign-in attempts still pending for that platform.
+- In every saved skills analysis, each evidence quote from the account.
+- In those analyses, the AI text written while reading the account. A skill's explanation becomes "Based on what you told us in …", its next step and "where it transfers" are cleared, and the summary becomes neutral.
+- Skills whose only evidence was the account. An analysis left with no skills is deleted.
+
+**Invalidated.** This applies only to results made at or after the first skills analysis that used the account. Results made earlier never saw the account and are left alone. If no saved analysis used the account, nothing is invalidated.
+
+| Result | What happens | Why |
+| --- | --- | --- |
+| Combined profile (insights) | Its AI text and skills snapshot are deleted. The page says it was removed because the account was disconnected, and offers to make it again. It is never reused or shown in the report. | It describes the person from all their skills at once, so the account's part can't be reliably separated out. |
+| Career paths | Same as insights. Opportunities and new roadmaps or projects then wait for new career paths. | Same reason. |
+| Roadmaps | Kept and readable, but marked **out of date**, with a notice naming the account. Never reused when the person asks for a roadmap again, and left out of the report. | The person may be part-way through. Their ticked tasks are stored separately and are kept. |
+| Projects | Kept and marked out of date, the same as roadmaps. Never reused. | The person's proof (notes, links, files, ticked steps) is stored separately and is kept. |
+
+**Text removed from roadmaps and projects.** Every sentence that names something only the account could have supplied is removed:
+
+- the account's URLs and repository names (e.g. `ada/shop`);
+- titles of several words, or with digits, separators or capitals inside (e.g. "Pricing a stall", "StockTracker");
+- exact quotes of 16 or more characters taken from the account;
+- phrases such as "your GitHub" or "YouTube channel";
+- "(connected)" labels.
+
+A string with nothing left reads "Removed: it used a disconnected account." Any skill that only the account supported is changed from "a skill you have" to "a skill to build".
+
+**Kept:**
+
+- Evidence from answers, documents, images, links and other connected accounts.
+- The person's own skill edits.
+- Roadmap progress and project proof.
+- Everything made before the account was used.
+
+**Limitation.** A one-word title such as "portfolio" is not used to find text, because it would also remove ordinary advice. A roadmap or project could therefore still mention it. That is why roadmaps and projects are always marked out of date as a whole, not only cleaned, until the person makes new ones.
 
 ## Testing without real accounts
 

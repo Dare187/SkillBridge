@@ -70,8 +70,9 @@ export async function latestInsights(profileId: string): Promise<StoredInsights 
     .orderBy(desc(schema.analyses.createdAt))
     .limit(1)
     .then((r) => r[0]);
-  const data = row?.data as StoredInsights | undefined;
-  return data?.version === 1 ? data : null;
+  const data = row?.data as (StoredInsights & { withdrawn?: unknown }) | undefined;
+  // A withdrawn result (built on a since-disconnected account) is gone until made again.
+  return data?.version === 1 && !data.withdrawn ? data : null;
 }
 
 async function runsToday(profileId: string): Promise<number> {

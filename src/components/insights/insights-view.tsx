@@ -9,10 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
+import { WithdrawnNotice, type Withdrawal } from "@/components/ui/withdrawn-notice";
 
 type InsightsResponse = {
   result: StoredInsights | null;
   stale: boolean;
+  /** Set when the last result was removed because an account it used was disconnected. */
+  withdrawn?: Withdrawal;
   readiness: { ready: boolean; missing: Array<"skills" | "preferences"> };
   mode: "live" | "demo";
 };
@@ -120,6 +123,7 @@ export function InsightsView() {
       <div className="max-w-xl">
         {demoBanner}
         {errorPanel}
+        <WithdrawnNotice withdrawn={data.withdrawn} what="combined profile" kind="removed" className="mb-8" />
         <div className="arch flex flex-col items-center bg-beige px-8 pb-10 pt-24 text-center">
           <p className="label-caps text-muted">Ready when you are</p>
           <p className="mt-4 font-display text-4xl leading-tight">Let&rsquo;s bring it all together.</p>

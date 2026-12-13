@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
+import { WithdrawnNotice, type Withdrawal } from "@/components/ui/withdrawn-notice";
 import { RoadmapTable } from "./roadmap-table";
 
 type PathOption = { id: string; title: string; readiness: Readiness };
@@ -21,6 +22,8 @@ type RoadmapResponse = {
   paths?: PathOption[];
   roadmaps?: RoadmapSummary[];
   stale: boolean;
+  /** Set when this was built on an account that was later disconnected. */
+  withdrawn?: Withdrawal;
   mode: "live" | "demo";
 };
 
@@ -296,6 +299,7 @@ export function RoadmapView() {
       {demoBanner}
       {errorPanel}
       {tabs}
+      <WithdrawnNotice withdrawn={data.withdrawn} what="roadmap" kind="outdated" className="mb-4" />
       {data.stale ? (
         <Notice className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <span>Your career paths have changed since this roadmap was made.</span>
