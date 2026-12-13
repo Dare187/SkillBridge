@@ -4,6 +4,10 @@ export const linkTypes = {
   github: { label: "GitHub profile", hosts: ["github.com"], example: "https://github.com/your-username" },
   linkedin: { label: "LinkedIn profile", hosts: ["linkedin.com"], example: "https://www.linkedin.com/in/your-name" },
   behance: { label: "Behance portfolio", hosts: ["behance.net"], example: "https://www.behance.net/your-name" },
+  youtube: { label: "YouTube channel or video", hosts: ["youtube.com", "youtu.be"], example: "https://www.youtube.com/@your-channel" },
+  instagram: { label: "Instagram page", hosts: ["instagram.com"], example: "https://www.instagram.com/your-page" },
+  tiktok: { label: "TikTok profile or video", hosts: ["tiktok.com"], example: "https://www.tiktok.com/@your-name" },
+  facebook: { label: "Facebook page or post", hosts: ["facebook.com", "fb.com"], example: "https://www.facebook.com/your-page" },
   website: { label: "Personal portfolio website", hosts: [], example: "https://yourname.com" },
   other: { label: "Other public portfolio", hosts: [], example: "https://…" },
 } as const;

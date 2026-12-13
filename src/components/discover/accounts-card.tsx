@@ -24,7 +24,7 @@ const errorMessages: Record<string, string> = {
   guardian: "A parent or guardian needs to agree before you connect accounts.",
 };
 
-const statusTone = { available: "sage", not_configured: "neutral", approval_required: "gold", limited: "neutral", unavailable: "neutral" } as const;
+const statusTone = { available: "sage", not_configured: "neutral" } as const;
 
 export function AccountsCard({ onPreferLink }: { onPreferLink: (platform: PlatformId) => void }) {
   const params = useSearchParams();
@@ -59,8 +59,7 @@ export function AccountsCard({ onPreferLink }: { onPreferLink: (platform: Platfo
         <div>
           <h3 className="text-lg">Connect your accounts</h3>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Connections use each platform&rsquo;s official sign-in. We&rsquo;ll never ask for your password, we only read
-            what you approve, and you can disconnect at any time.
+            Sign in with GitHub or YouTube to share your work. Read-only, and you can disconnect at any time.
           </p>
         </div>
       </div>
@@ -238,8 +237,7 @@ function PlatformRow({
       </div>
       {!available ? (
         <p className="mt-2 text-xs leading-relaxed text-muted">
-          {platform.status === "not_configured" ? `${platform.label} connections are built but not switched on yet. ` : platform.note ? `${platform.note} ` : ""}
-          {platform.fallback}
+          Coming soon. Add a link instead.
         </p>
       ) : null}
       {available && open ? (
