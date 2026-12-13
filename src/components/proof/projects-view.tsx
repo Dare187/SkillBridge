@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
+import { WithdrawnNotice, type Withdrawal } from "@/components/ui/withdrawn-notice";
 
 type FileView = { id: string; name: string; sizeBytes: number; mimeType: string };
 type ProofItem = ProofEntry & { files: FileView[] };
@@ -21,6 +22,8 @@ type ProjectsResponse = {
   suggestedPathId?: string | null;
   canShare?: boolean;
   stale: boolean;
+  /** Set when this was built on an account that was later disconnected. */
+  withdrawn?: Withdrawal;
   mode: "live" | "demo";
 };
 
@@ -204,6 +207,7 @@ export function ProjectsView() {
           </span>
         </Notice>
       ) : null}
+      <WithdrawnNotice withdrawn={data.withdrawn} what="project list" kind="outdated" className="mb-4" />
       {data.stale ? (
         <Notice className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <span>Your career paths have changed since these projects were made.</span>

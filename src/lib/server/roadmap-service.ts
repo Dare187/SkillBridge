@@ -147,7 +147,8 @@ export async function runRoadmap(
     existing.pathId === pathId &&
     existing.hoursPerWeek === hoursPerWeek &&
     existing.careersCreatedAt === careers.createdAt &&
-    existing.mode === mode
+    existing.mode === mode &&
+    !existing.withdrawn
   ) {
     return existing;
   }

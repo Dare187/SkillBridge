@@ -38,5 +38,43 @@ export const platformCatalog: Record<PlatformId, Omit<PlatformInfo, "status"> & 
 
 export const statusLabels: Record<PlatformStatus, string> = {
   available: "Available",
-  not_configured: "Not set up yet",
+  not_configured: "Not switched on",
 };
+
+/**
+ * Platforms SkillBridge does not connect to directly, and why, in plain language. People add these as
+ * public links instead: SkillBridge stores the link, never signs in to them and never reads their pages.
+ */
+export type OtherPlatform = { id: string; label: string; reason: string; linkType: "linkedin" | "instagram" | "tiktok" | "facebook" | "behance" };
+export const otherPlatforms: OtherPlatform[] = [
+  {
+    id: "linkedin",
+    label: "LinkedIn",
+    linkType: "linkedin",
+    reason: "LinkedIn only shares your name, email address and photo with apps like SkillBridge. Your experience needs partner approval from LinkedIn, which SkillBridge doesn't have.",
+  },
+  {
+    id: "instagram",
+    label: "Instagram",
+    linkType: "instagram",
+    reason: "Instagram only allows business and creator accounts to connect, and only after Meta reviews and approves the app. SkillBridge hasn't been approved.",
+  },
+  {
+    id: "tiktok",
+    label: "TikTok",
+    linkType: "tiktok",
+    reason: "TikTok must review and approve an app before it can read anyone's videos. SkillBridge hasn't been approved.",
+  },
+  {
+    id: "facebook",
+    label: "Facebook",
+    linkType: "facebook",
+    reason: "Reading your posts or pages needs Meta to review and approve the app. SkillBridge hasn't been approved.",
+  },
+  {
+    id: "behance",
+    label: "Behance",
+    linkType: "behance",
+    reason: "Behance no longer gives new apps access to its API, so it can't be connected.",
+  },
+];

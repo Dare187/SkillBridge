@@ -285,7 +285,7 @@ async function makeProjects(row: ProfileRow, { pathId, force = false }: { pathId
 
   const mode = aiMode();
   const existing = await latestProjects(row.id);
-  if (!force && existing && existing.pathId === input.path.id && existing.careersCreatedAt === careersCreatedAt && existing.mode === mode) return existing;
+  if (!force && existing && existing.pathId === input.path.id && existing.careersCreatedAt === careersCreatedAt && existing.mode === mode && !existing.withdrawn) return existing;
   if ((await runsToday(row.id)) >= DAILY_LIMIT) {
     throw new AiError("Daily projects limit reached", "You've reached today's limit. Please try again tomorrow.", 429);
   }

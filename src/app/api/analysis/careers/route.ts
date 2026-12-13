@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { aiMode, AiError } from "@/lib/ai/client";
 import { jsonError } from "@/lib/server/http";
+import { latestWithdrawal } from "@/lib/server/withdraw";
 import { careersHash, careersInput, latestCareers, runCareers } from "@/lib/server/careers-service";
 import { findProfile } from "@/lib/server/session";
 import { latestSkillAnalysis, skillReview } from "@/lib/server/skills-service";
@@ -26,6 +27,8 @@ export async function GET() {
     result,
     evidence,
     stale: !!result && (!input || result.inputHash !== careersHash(input)),
+    // Why there is no result: it was built on an account the person has since disconnected.
+    withdrawn: result ? null : await latestWithdrawal(row.id, "careers"),
     readiness,
     mode: aiMode(),
   });

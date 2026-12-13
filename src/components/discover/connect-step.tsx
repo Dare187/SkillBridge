@@ -5,7 +5,6 @@ import { FileText, Image as ImageIcon, Link2, Loader, ShieldCheck, Trash2, Uploa
 import { canShareEvidence, isMinor, type About } from "@/lib/about/schema";
 import { formatBytes, uploadRules, type UploadKind } from "@/lib/connect/files";
 import { linkTypes, MAX_LINKS, validatePublicLink, type LinkType, type PublicLink } from "@/lib/connect/links";
-import type { PlatformId } from "@/lib/integrations/types";
 import type { UploadView } from "@/lib/server/uploads";
 import { api, ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
@@ -305,9 +304,6 @@ function UploadCard({
   );
 }
 
-/** If a connection isn't switched on, the person can add a public link of the right type instead. */
-const linkFallbacks: Record<PlatformId, LinkType> = { github: "github", youtube: "youtube" };
-
 function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links: PublicLink[]) => void }) {
   const [type, setType] = useState<LinkType>("github");
   const [url, setUrl] = useState("");
@@ -339,8 +335,7 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
     if (await save([...links, { id: crypto.randomUUID(), type, url: result.url }])) setUrl("");
   }
 
-  function preferLink(id: PlatformId) {
-    const t = linkFallbacks[id];
+  function preferLink(t: LinkType) {
     setType(t);
     setPlaceholder(linkTypes[t].example);
     setError(null);
@@ -357,7 +352,8 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
           <div>
             <h3 className="text-lg">Add public links</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              LinkedIn, Instagram, TikTok, Facebook, YouTube, Behance, GitHub or your own website. We never ask for passwords.
+              LinkedIn, Instagram, TikTok, Facebook, YouTube, Behance, GitHub or your own website. We save the link
+              only: we never ask for passwords, sign in or read the page.
             </p>
           </div>
         </div>
@@ -367,7 +363,7 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
             {links.map((l) => (
               <li key={l.id} className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-ivory/60 px-4 py-3 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs text-muted">{linkTypes[l.type].label}</span>
+                  <span className="block text-xs text-muted">{linkTypes[l.type].label} · public link, not checked by SkillBridge</span>
                   <span className="block truncate font-medium text-espresso">{l.url}</span>
                 </span>
                 <button
@@ -433,7 +429,7 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
         ) : null}
       </Card>
 
-      <AccountsCard onPreferLink={(id) => preferLink(id)} />
+      <AccountsCard onPreferLink={preferLink} />
     </>
   );
 }

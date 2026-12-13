@@ -17,7 +17,10 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pl
   if (platformInfo(platform).status !== "available") return backToConnect({ connect_error: "not_available", platform });
 
   const profile = await getOrCreateProfile();
-  if (!canShareEvidence(profileAbout(profile))) return backToConnect({ connect_error: "guardian", platform });
+  const about = profileAbout(profile);
+  // The demo person is fictional: a real account must never be mixed into their sample data.
+  if (about.demo) return backToConnect({ connect_error: "demo", platform });
+  if (!canShareEvidence(about)) return backToConnect({ connect_error: "guardian", platform });
 
   try {
     return NextResponse.redirect(await beginConnection(profile.id, platform), 303);

@@ -34,8 +34,9 @@ export async function latestCareers(profileId: string): Promise<StoredCareers | 
     .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND)))
     .orderBy(desc(schema.analyses.createdAt))
     .limit(1);
-  const data = row?.data as StoredCareers | undefined;
-  return data?.version === 1 ? data : null;
+  const data = row?.data as (StoredCareers & { withdrawn?: unknown }) | undefined;
+  // A withdrawn result (built on a since-disconnected account) is gone until made again.
+  return data?.version === 1 && !data.withdrawn ? data : null;
 }
 
 async function runsToday(profileId: string): Promise<number> {

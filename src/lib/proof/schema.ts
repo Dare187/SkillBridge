@@ -72,6 +72,8 @@ export type StoredProjects = {
   careersCreatedAt: string;
   createdAt: string;
   removedClaims: number;
+  /** Set when a connected account this was built on was disconnected: out of date, with its details removed. */
+  withdrawn?: { platform: string; at: string };
 };
 
 /* ---------- The person's own proof ---------- */
