@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ShieldCheck, CircleCheck, FileText, Image as ImageIcon, Link2, ListChecks, MousePointerClick, PenLine, Pencil, Trash2 } from "lucide-react";
-import { applicationInfo, applicationOf, type Confidence, type IdentifiedSkill, type SkillDecision, type SkillType } from "@/lib/skills/schema";
+import { Plus, ShieldCheck, CircleCheck, FileText, Image as ImageIcon, Link2, ListChecks, MousePointerClick, PenLine, Pencil, Trash2 } from "lucide-react";
+import { applicationInfo, applicationOf, MAX_ADDED_EVIDENCE, type Confidence, type IdentifiedSkill, type SkillDecision, type SkillType } from "@/lib/skills/schema";
 import type { SourceKind } from "@/lib/skills/sources";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,13 +33,14 @@ export function ConfidenceMeter({ level, score }: { level: Confidence; score?: n
 
 export type ReviewAction =
   | { action: "confirm" | "remove" | "reset"; skillId: string }
+  | { action: "evidence"; skillId: string; texts: string[] }
   | { action: "edit"; skillId: string; name: string; explanation: string }
   | { action: "add"; name: string; category: string; explanation: string };
 
-const typeInfo: Record<SkillType, { label: string; tone: "sage" | "gold" | "neutral" }> = {
-  demonstrated: { label: "Demonstrated", tone: "sage" },
-  "self-reported": { label: "Self-reported", tone: "gold" },
-  inferred: { label: "Potential", tone: "neutral" },
+const typeInfo: Record<SkillType, { label: string; tone: "sage" | "gold" | "neutral"; why: string }> = {
+  demonstrated: { label: "Demonstrated", tone: "sage", why: "Shown in work you described, uploaded or connected." },
+  "self-reported": { label: "Self-reported", tone: "gold", why: "Based on what you ticked or told us. An example would make it stronger." },
+  inferred: { label: "Potential", tone: "neutral", why: "Not shown yet, but within reach from what you've done." },
 };
 
 const sourceIcon: Record<SourceKind, typeof FileText> = {
@@ -112,6 +113,7 @@ export function SkillReviewCard({
       {addedByYou ? null : (
         <div className="mt-2">
           <ConfidenceMeter level={skill.confidence} />
+          <p className="mt-1 text-xs text-muted">{type.why}</p>
         </div>
       )}
 
@@ -208,6 +210,15 @@ export function SkillReviewCard({
         </>
       )}
 
+      {editing ? null : (
+        <AddedEvidence
+          skillId={skill.id}
+          name={name}
+          texts={decision?.addedEvidence ?? []}
+          onSave={(texts) => act({ action: "evidence", skillId: skill.id, texts })}
+        />
+      )}
+
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-6">
         <p className={cn("flex items-center gap-1.5 text-sm font-medium", confirmed ? "text-sage-700" : "text-muted")} aria-live="polite">
           {confirmed ? <CircleCheck className="size-4" aria-hidden /> : null}
@@ -238,5 +249,78 @@ export function SkillReviewCard({
         )}
       </div>
     </Card>
+  );
+}
+
+/** Examples the person writes to back up a skill. Saved with their decisions; the next analysis reads them. */
+function AddedEvidence({ skillId, name, texts, onSave }: { skillId: string; name: string; texts: string[]; onSave: (texts: string[]) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const full = texts.length >= MAX_ADDED_EVIDENCE;
+
+  async function save(next: string[]) {
+    setBusy(true);
+    const ok = await onSave(next);
+    setBusy(false);
+    return ok;
+  }
+
+  return (
+    <div className="mt-4">
+      {texts.length ? (
+        <div className="space-y-2">
+          <p className="label-caps text-sage-700">Your examples</p>
+          {texts.map((t, i) => (
+            <div key={i} className="flex items-start gap-2 rounded-[var(--radius-control)] bg-sage-100/60 px-3 py-2 text-sm text-espresso">
+              <p className="flex-1">{t}</p>
+              <button
+                type="button"
+                className="rounded p-1 text-muted hover:bg-danger-50 hover:text-danger"
+                aria-label={`Remove example ${i + 1} for ${name}`}
+                onClick={() => save(texts.filter((_, j) => j !== i))}
+              >
+                <Trash2 className="size-3.5" aria-hidden />
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {open ? (
+        <form
+          className="mt-3 space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await save([...texts, draft.trim()])) {
+              setDraft("");
+              setOpen(false);
+            }
+          }}
+        >
+          <Field label={`An example of using ${name}`} htmlFor={`ev-${skillId}`} hint={`${draft.length}/500`}>
+            <Textarea
+              id={`ev-${skillId}`}
+              className="min-h-20"
+              value={draft}
+              maxLength={500}
+              placeholder="What did you do, where, and what came of it?"
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" className="h-9 px-3" loading={busy} disabled={draft.trim().length < 20}>
+              Save example
+            </Button>
+            <Button type="button" variant="ghost" className="h-9 px-3" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : full ? null : (
+        <button type="button" className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-terracotta-700 underline-offset-4 hover:underline" onClick={() => setOpen(true)}>
+          <Plus className="size-3.5" aria-hidden /> Add evidence
+        </button>
+      )}
+    </div>
   );
 }

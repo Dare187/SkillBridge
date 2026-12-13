@@ -57,6 +57,8 @@ export function SkillsView() {
     try {
       const res = await api<{ review: SkillReview }>("/api/analysis/skills/review", { method: "PUT", body: action });
       setData((d) => (d ? { ...d, review: res.review } : d));
+      // New evidence changes what the analysis reads, so refresh to show the "update" prompt.
+      if (action.action === "evidence") void load();
       return true;
     } catch (e) {
       setReviewError(e instanceof ApiError ? (e.issues[0]?.message ?? e.message) : "We couldn't save that. Please try again.");
@@ -158,7 +160,7 @@ export function SkillsView() {
       {errorPanel}
       {data.stale ? (
         <Notice className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <span>You&rsquo;ve added new information. Update to include it. Your choices are kept.</span>
+          <span>You&rsquo;ve added new information. Update your skills to include it. Your choices are kept.</span>
           <Button variant="secondary" onClick={() => run(false)}>
             Update analysis
           </Button>
