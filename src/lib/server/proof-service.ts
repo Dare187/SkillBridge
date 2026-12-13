@@ -12,7 +12,6 @@ import { buildProjectsUserMessage, PROJECTS_SYSTEM_PROMPT } from "@/lib/proof/pr
 import {
   hasProof,
   isCompleted,
-  MAX_ARCHIVE,
   modelProjectsSchema,
   proofEntrySchema,
   projectProofSchema,
@@ -235,19 +234,46 @@ async function archiveFinished(row: ProfileRow, old: StoredProjects | null, now:
     void _f;
     finished.push({ projectsId: old.id, projectId: p.id, pathTitle: old.pathTitle, title: p.title, summary: p.summary, skills: p.skills.map((s) => s.skill), entry });
   }
-  const archive = [...finished, ...stored.archive.filter((a) => a.projectsId !== old.id)].slice(0, MAX_ARCHIVE);
+  // Nothing is ever trimmed. Re-archiving the same list replaces its own entries rather than duplicating them.
+  const archive = [...finished, ...stored.archive.filter((a) => a.projectsId !== old.id)];
   await saveProof(row, { projectsId: old.id, items: stored.items, archive }, now);
 }
 
-/** One run at a time per person, so a refresh or a double click can't make two project lists. */
+/**
+ * Concurrent runs:
+ * - the same person and the same career path share one job, so a refresh or a double click can't make two lists;
+ * - different paths for the same person wait their turn, so each gets its own path's projects and each run
+ *   sees (and archives) the list the previous one made.
+ */
 const inflight = new Map<string, Promise<StoredProjects>>();
+const queues = new Map<string, Promise<unknown>>();
+
+const freshRow = async (id: string): Promise<ProfileRow> => {
+  const [row] = await (await getDb()).select().from(schema.profiles).where(eq(schema.profiles.id, id));
+  if (!row) throw new ProofError("Please tell us what you've done first.", 409);
+  return row;
+};
 
 /** Suggest projects for a career path. Reuses the latest ones when nothing changed. */
-export async function runProjects(row: ProfileRow, options: { pathId?: string; force?: boolean } = {}): Promise<StoredProjects> {
-  const running = inflight.get(row.id);
+export async function runProjects(row: ProfileRow, { pathId, force = false }: { pathId?: string; force?: boolean } = {}): Promise<StoredProjects> {
+  // Resolve (and check) the path first, so the key names the real path, whether it was asked for or defaulted.
+  const found = await projectsInput(row, pathId);
+  if (!found) throw new AiError("Projects not ready", "See your career paths first, then we can suggest projects.", 409);
+  const resolved = found.input.path.id;
+  const key = `${row.id}:${resolved}`;
+  const running = inflight.get(key);
   if (running) return running;
-  const job = makeProjects(row, options).finally(() => inflight.delete(row.id));
-  inflight.set(row.id, job);
+
+  const previous = queues.get(row.id) ?? Promise.resolve();
+  // Each job reloads the profile, since the job before it may have changed the saved proof.
+  const job = previous.catch(() => undefined).then(async () => makeProjects(await freshRow(row.id), { pathId: resolved, force }));
+  const settled = job.catch(() => undefined);
+  inflight.set(key, job);
+  queues.set(row.id, settled);
+  void settled.then(() => {
+    if (inflight.get(key) === job) inflight.delete(key);
+    if (queues.get(row.id) === settled) queues.delete(row.id);
+  });
   return job;
 }
 

@@ -13,6 +13,8 @@ const ADULT = "33333333-3333-4333-8333-333333333333";
 const CHILD = "44444444-4444-4444-8444-444444444444";
 const LEGACY = "55555555-5555-4555-8555-555555555555";
 const SWITCHER = "66666666-6666-4666-8666-666666666666";
+const PARALLEL = "77777777-7777-4777-8777-777777777777";
+const MANY = "88888888-8888-4888-8888-888888888888";
 const now = new Date().toISOString();
 
 const careers = (profileId: string) => ({
@@ -74,7 +76,8 @@ beforeAll(async () => {
   await db.insert(schema.profiles).values({ id: CHILD, createdAt: now, updatedAt: now, about: { ageBand: "under-16", guardianConsent: null } });
   await db.insert(schema.profiles).values({ id: LEGACY, createdAt: now, updatedAt: now, about: { ageBand: "18-24", guardianConsent: null } });
   await db.insert(schema.profiles).values({ id: SWITCHER, createdAt: now, updatedAt: now, about: { ageBand: "18-24", guardianConsent: null } });
-  await db.insert(schema.analyses).values([careers(ADULT), careers(CHILD), careers(LEGACY), twoPaths(SWITCHER)]);
+  for (const id of [PARALLEL, MANY]) await db.insert(schema.profiles).values({ id, createdAt: now, updatedAt: now, about: { ageBand: "18-24", guardianConsent: null } });
+  await db.insert(schema.analyses).values([careers(ADULT), careers(CHILD), careers(LEGACY), twoPaths(SWITCHER), twoPaths(PARALLEL), twoPaths(MANY)]);
 });
 
 describe("proof of work", () => {
@@ -214,5 +217,49 @@ describe("proof of work", () => {
     // Finishing a project on the new list adds to the old one.
     await updateProof(await row(SWITCHER), { projectId: second.projects.projects[0].id, note: NOTE, status: "done" });
     expect((await completedProjects(await row(SWITCHER))).length).toBe(2);
+  });
+
+  it("gives each career path its own projects when two are asked for at the same time", async () => {
+    const r = await row(PARALLEL);
+    const [shop, office, shopAgain] = await Promise.all([
+      runProjects(r, { pathId: "shop-assistant" }),
+      runProjects(r, { pathId: "office-assistant" }),
+      runProjects(r, { pathId: "shop-assistant" }),
+    ]);
+    expect(shop.pathId).toBe("shop-assistant");
+    expect(office.pathId).toBe("office-assistant");
+    expect(shop.id).not.toBe(office.id);
+    expect(shopAgain.id).toBe(shop.id); // same path at the same time shares one run
+    expect(await analysesCount(PARALLEL)).toBe(2);
+    // An invalid path in the same burst is still refused and doesn't block the others.
+    const [bad, ok] = await Promise.allSettled([runProjects(r, { pathId: "astronaut" }), runProjects(r, { pathId: "office-assistant" })]);
+    expect(bad.status).toBe("rejected");
+    expect(ok.status === "fulfilled" && ok.value.pathId).toBe("office-assistant");
+  });
+
+  it("keeps every finished project after many career switches, with no cap", async () => {
+    const OLD = 30;
+    const archive = Array.from({ length: OLD }, (_, i) => ({
+      projectsId: `old-list-${i}`,
+      projectId: `old-project-${i}`,
+      pathTitle: "Shop assistant",
+      title: `Old project ${i}`,
+      summary: "A finished project from an earlier list.",
+      skills: ["Customer service"],
+      entry: { status: "done", note: NOTE, link: null, uploadIds: [], stepsDone: [], updatedAt: now },
+    }));
+    await db.update(schema.profiles).set({ projectProof: { projectsId: "old-list-0", items: {}, archive } }).where(eq(schema.profiles.id, MANY));
+    expect((await completedProjects(await row(MANY))).length).toBe(OLD);
+
+    // Switch back and forth, finishing one project on each list.
+    let finished = OLD;
+    for (const pathId of ["shop-assistant", "office-assistant", "shop-assistant", "office-assistant"]) {
+      const list = await runProjects(await row(MANY), { pathId, force: true });
+      await updateProof(await row(MANY), { projectId: list.projects.projects[0].id, note: NOTE, status: "done" });
+      finished++;
+      expect((await completedProjects(await row(MANY))).length).toBe(finished);
+    }
+    const titles = (await completedProjects(await row(MANY))).map((p) => p.title);
+    for (let i = 0; i < OLD; i++) expect(titles).toContain(`Old project ${i}`);
   });
 });

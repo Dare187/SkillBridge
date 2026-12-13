@@ -82,7 +82,6 @@ export const MAX_PROOF_FILES = 4;
 export const MAX_NOTE = 1500;
 /** Projects have three to six steps; step numbers are 0-based. */
 export const MAX_STEPS = 6;
-export const MAX_ARCHIVE = 20;
 
 export const proofEntrySchema = z.object({
   status: z.enum(proofStatuses).default("not-started"),
@@ -111,7 +110,8 @@ export const projectProofSchema = z.object({
   projectsId: z.string(),
   items: z.record(z.string(), proofEntrySchema),
   /** Added later, so older records default to none. */
-  archive: z.array(archivedProofSchema).max(MAX_ARCHIVE).default([]),
+  /** Every finished project is kept: no cap, so nothing drops off My Profile after many career switches. */
+  archive: z.array(archivedProofSchema).default([]),
 });
 export type ProjectProof = z.infer<typeof projectProofSchema>;
 
