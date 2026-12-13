@@ -1,5 +1,6 @@
 import { isMinor } from "@/lib/about/schema";
-import { dropUnsupportedFigures, knownFigures } from "@/lib/ai/figures";
+import { figureGuard } from "@/lib/ai/figures";
+import { personFigures } from "@/lib/insights/validate";
 import { skillId } from "@/lib/skills/schema";
 import { ADULT_ROUTE, cleanText, flaggedText, OVERCLAIM } from "@/lib/guards";
 import { careersSchema, difficultyLevels, type Careers, type CareersInput, type Difficulty, type ModelCareers, type Readiness } from "./schema";
@@ -33,20 +34,23 @@ export type ValidatedCareers = { careers: Careers; removedClaims: number };
  * least one skill that was shown or self-reported (not only AI-inferred); a "gap" can't be a skill
  * they already have; statements judging ability from preferences, pay figures and engagement
  * numbers are removed; under-16s only get routes open to them. Readiness is computed here, not by the AI.
+ * `own` is the person's own words (everything they shared); figures in AI text must appear there or in `input`.
  */
-export function validateCareers(raw: ModelCareers, input: CareersInput): ValidatedCareers | null {
+export function validateCareers(raw: ModelCareers, input: CareersInput, own: string[] = []): ValidatedCareers | null {
   let removed = 0;
   // Text about the person may only use figures they gave us; sentences with any other figure are dropped.
-  const known = knownFigures(JSON.stringify(input));
-  const fromInput = (text: string) => {
-    const out = dropUnsupportedFigures(text, known);
-    removed += out.removed;
-    return out.text;
-  };
+  const under16 = input.ageBand === "under-16";
+  // Career information (duties, routes, future of the work) is forward-looking "plan" text: targets are fine,
+  // but any claim in it about the person must be grounded too.
+  const figures = figureGuard(
+    personFigures(input, ...(input.education ?? []).flatMap((e) => [e.title, e.organisation, e.period, e.description]), ...input.directions, ...own),
+    (t) => flagged(t) || (under16 && ADULT_ROUTE.test(t)),
+  );
+  const fromInput = figures.about;
+  const plan = figures.plan;
   const skills = new Map(input.skills.map((s) => [s.id, s]));
   const haveByName = new Set(input.skills.map((s) => skillId(s.name)));
   const interests = new Set(input.interests.areas);
-  const under16 = input.ageBand === "under-16";
   const minor = isMinor(input.ageBand);
 
   const paths: Careers["paths"] = [];
@@ -54,8 +58,21 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
   for (const p of raw.paths) {
     const title = clean(p.title);
     const id = skillId(title);
-    const texts = { summary: clean(p.summary), whyFit: fromInput(clean(p.whyFit)), styleFit: clean(p.styleFit) };
-    if (!id || seen.has(id) || title.length < 3 || flagged(title) || Object.values(texts).some((t) => t.length < 10 || flagged(t))) {
+    const texts = {
+      summary: plan(clean(p.summary)),
+      whyFit: fromInput(clean(p.whyFit)),
+      styleFit: fromInput(clean(p.styleFit)) || "Think about how this fits the way you said you like to work.",
+    };
+    if (
+      !id ||
+      seen.has(id) ||
+      title.length < 3 ||
+      flagged(title) ||
+      !figures.ok(title, "plan") ||
+      texts.summary.length < 10 ||
+      texts.styleFit.length < 10 ||
+      Object.values(texts).some(flagged)
+    ) {
       removed++;
       continue;
     }
@@ -63,8 +80,8 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
     const matchedSkills: Careers["paths"][number]["matchedSkills"] = [];
     const used = new Set<string>();
     for (const m of p.matchedSkills) {
-      const how = fromInput(clean(m.how));
-      if (!skills.has(m.skillId) || used.has(m.skillId) || how.length < 5 || flagged(how)) {
+      const how = fromInput(clean(m.how)) || "Used directly in this work.";
+      if (!skills.has(m.skillId) || used.has(m.skillId) || flagged(how)) {
         removed++;
         continue;
       }
@@ -76,16 +93,18 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
       removed++;
       continue;
     }
+    // Nothing grounded left of why it fits: say which of their skills it builds on instead.
+    if (texts.whyFit.length < 10) texts.whyFit = `This builds on your skills: ${grounded.map((m) => skills.get(m.skillId)!.name).join(", ")}.`;
 
     const gaps: Careers["paths"][number]["gaps"] = [];
     const gapNames = new Set<string>();
     for (const g of p.gaps) {
       const name = clean(g.name);
-      const why = clean(g.why);
-      const howToBuild = clean(g.howToBuild);
+      const why = plan(clean(g.why));
+      const howToBuild = plan(clean(g.howToBuild));
       const key = skillId(name);
       // A gap must be something they don't already have.
-      if (!key || haveByName.has(key) || gapNames.has(key) || why.length < 10 || howToBuild.length < 10 || [name, why, howToBuild].some(flagged)) {
+      if (!key || haveByName.has(key) || gapNames.has(key) || !figures.ok(name, "plan") || why.length < 10 || howToBuild.length < 10 || [name, why, howToBuild].some(flagged)) {
         removed++;
         continue;
       }
@@ -95,7 +114,7 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
     }
 
     const entryRoutes = p.entryRoutes
-      .map(clean)
+      .map((r) => plan(clean(r)))
       .filter((r) => {
         const ok = r.length >= 5 && !flagged(r) && !(under16 && ADULT_ROUTE.test(r));
         if (!ok) removed++;
@@ -114,12 +133,12 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
     }
 
     const list = (items: string[], max: number, len: number) => {
-      const kept = items.map(clean).filter((t) => t.length >= 2 && !flagged(t) && !(under16 && ADULT_ROUTE.test(t)));
+      const kept = items.map((t) => plan(clean(t))).filter((t) => t.length >= 2 && !flagged(t) && !(under16 && ADULT_ROUTE.test(t)));
       removed += items.length - kept.length;
       return kept.slice(0, max).map((t) => t.slice(0, len));
     };
-    const one = (t: string, len: number) => {
-      const c = clean(t);
+    const one = (t: string, len: number, mode: "about" | "plan" = "plan") => {
+      const c = figures[mode](clean(t));
       if (c && (flagged(c) || (under16 && ADULT_ROUTE.test(c)))) {
         removed++;
         return "";
@@ -142,11 +161,11 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
       hasInterests: interests.size > 0,
       ai: {
         personality: p.fit.personality,
-        personalityReason: one(p.fit.personalityReason, 240),
+        personalityReason: one(p.fit.personalityReason, 240, "about"),
         education: p.fit.education,
-        educationReason: one(p.fit.educationReason, 240),
+        educationReason: one(p.fit.educationReason, 240, "about"),
         opportunity: p.fit.opportunity,
-        opportunityReason: one(p.fit.opportunityReason, 240),
+        opportunityReason: one(p.fit.opportunityReason, 240, "about"),
       },
     });
 
@@ -177,11 +196,11 @@ export function validateCareers(raw: ModelCareers, input: CareersInput): Validat
     if (paths.length === 3) break;
   }
 
-  let intro = clean(raw.intro).slice(0, 600);
+  let intro = fromInput(clean(raw.intro)).slice(0, 600);
   if (intro.length < 10 || flagged(intro)) {
     removed++;
     intro = "Here are career paths your skills already point to, with the skills to build next.";
   }
   const parsed = careersSchema.safeParse({ intro, paths });
-  return parsed.success ? { careers: parsed.data, removedClaims: removed } : null;
+  return parsed.success ? { careers: parsed.data, removedClaims: removed + figures.removed } : null;
 }

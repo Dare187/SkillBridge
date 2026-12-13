@@ -1,4 +1,4 @@
-import { dropUnsupportedFigures, knownFigures } from "@/lib/ai/figures";
+import { figureGuard, knownFigures, SCIENTIFIC_CLAIM } from "@/lib/ai/figures";
 import { validateTraits } from "@/lib/traits/validate";
 import { directionId, insightsSchema, type Insights, type InsightsInput, type ModelInsights, type StyleKey } from "./schema";
 
@@ -14,7 +14,16 @@ const CAPABILITY_JUDGEMENT =
 const ENGAGEMENT = /\b(followers|subscribers|likes|view counts?|(?:number of|\d+) (?:views|stars|likes)|github stars|engagement|went viral)\b/i;
 
 const clean = (text: string) => text.replace(/\s+/g, " ").trim();
-const flagged = (text: string) => CAPABILITY_JUDGEMENT.test(text) || ENGAGEMENT.test(text);
+const flagged = (text: string) => CAPABILITY_JUDGEMENT.test(text) || ENGAGEMENT.test(text) || SCIENTIFIC_CLAIM.test(text);
+
+/**
+ * The figures the person gave us, from their own words only: skill names and explanations (already checked
+ * against their sources, or written by them when they edited a skill) and their interest notes. Preference
+ * scores and the age band are not included, so "you scored 4.5" or "at 24" can't be presented as facts.
+ */
+export function personFigures(input: Pick<InsightsInput, "skills" | "interests">, ...extra: string[]): Set<string> {
+  return knownFigures(...input.skills.flatMap((s) => [s.name, s.explanation]), input.interests.notes, ...extra);
+}
 
 export type ValidatedInsights = { insights: Insights; removedClaims: number };
 
@@ -22,16 +31,13 @@ export type ValidatedInsights = { insights: Insights; removedClaims: number };
  * Check the model's combined analysis against the person's actual skills and preferences.
  * Anything that cites an unknown skill, rests only on AI-inferred skills, or judges ability
  * from preferences is removed. Returns null when nothing usable is left.
+ * `own` is the person's own words (everything they shared); figures in AI text must appear there or in `input`.
  */
-export function validateInsights(raw: ModelInsights, input: InsightsInput): ValidatedInsights | null {
+export function validateInsights(raw: ModelInsights, input: InsightsInput, own: string[] = []): ValidatedInsights | null {
   let removed = 0;
   // Figures may only come from what the person gave us; sentences with any other figure are dropped.
-  const known = knownFigures(JSON.stringify(input));
-  const fromInput = (text: string) => {
-    const out = dropUnsupportedFigures(text, known);
-    removed += out.removed;
-    return out.text;
-  };
+  const figures = figureGuard(personFigures(input, ...own), flagged);
+  const fromInput = figures.about;
   const skills = new Map(input.skills.map((s) => [s.id, s]));
   const knownSkills = (ids: string[]) => {
     const unique = [...new Set(ids)];
@@ -39,6 +45,7 @@ export function validateInsights(raw: ModelInsights, input: InsightsInput): Vali
     removed += unique.length - kept.length;
     return kept.slice(0, 6);
   };
+  const skillNames = (ids: string[]) => ids.map((id) => skills.get(id)!.name).join(", ");
   const usedStyle = new Set<StyleKey>(["setting", ...input.preferences.dimensions.map((d) => d.key)]);
   const interests = new Set(input.interests.areas);
 
@@ -46,8 +53,10 @@ export function validateInsights(raw: ModelInsights, input: InsightsInput): Vali
   for (const s of raw.strengths) {
     const skillIds = knownSkills(s.skillIds);
     const title = clean(s.title);
-    const explanation = fromInput(clean(s.explanation));
-    if (!skillIds.length || flagged(title) || flagged(explanation) || title.length < 3 || explanation.length < 10) {
+    let explanation = fromInput(clean(s.explanation));
+    // Nothing grounded left to say: describe it by the skills that back it instead.
+    if (explanation.length < 10 && skillIds.length) explanation = `Backed by your skills: ${skillNames(skillIds)}.`;
+    if (!skillIds.length || flagged(title) || flagged(explanation) || title.length < 3 || !figures.ok(title)) {
       removed++;
       continue;
     }
@@ -58,7 +67,7 @@ export function validateInsights(raw: ModelInsights, input: InsightsInput): Vali
   const workStyle: Insights["workStyle"] = [];
   const seenStyle = new Set<StyleKey>();
   for (const w of raw.workStyle) {
-    const insight = clean(w.insight);
+    const insight = fromInput(clean(w.insight));
     if (seenStyle.has(w.key) || !usedStyle.has(w.key) || flagged(insight) || insight.length < 10) {
       removed++;
       continue;
@@ -73,10 +82,15 @@ export function validateInsights(raw: ModelInsights, input: InsightsInput): Vali
     const skillIds = knownSkills(d.skillIds);
     const name = clean(d.name);
     const id = directionId(name);
-    const texts = [name, fromInput(clean(d.why)), clean(d.styleFit), clean(d.stageNote)];
+    const texts = [
+      name,
+      fromInput(clean(d.why)) || `Builds on your skills: ${skillNames(skillIds)}.`,
+      fromInput(clean(d.styleFit)) || "Think about how this fits the way you said you like to work.",
+      figures.plan(clean(d.stageNote)) || "Start small, alongside what you already do, and build from there.",
+    ];
     // Capability must rest on skills the person has shown or reported, not only on AI guesses.
     const grounded = skillIds.some((sid) => skills.get(sid)!.type !== "inferred");
-    if (!id || seenDirections.has(id) || !grounded || texts.some(flagged) || texts.some((t) => t.length < 3)) {
+    if (!id || seenDirections.has(id) || !grounded || texts.some(flagged) || texts.some((t) => t.length < 3) || !figures.ok(name)) {
       removed++;
       continue;
     }
@@ -101,8 +115,8 @@ export function validateInsights(raw: ModelInsights, input: InsightsInput): Vali
     summary = "Here is how your skills and the way you like to work fit together, with some directions worth exploring.";
   }
 
-  const traits = raw.traitProfile ? validateTraits(raw.traitProfile, input) : null;
-  removed += traits?.removed ?? 0;
+  const traits = raw.traitProfile ? validateTraits(raw.traitProfile, input, figures) : null;
+  removed += (traits?.removed ?? 0) + figures.removed;
 
   const parsed = insightsSchema.safeParse({ summary, strengths, workStyle, directions, traitProfile: traits?.profile ?? null });
   return parsed.success ? { insights: parsed.data, removedClaims: removed } : null;

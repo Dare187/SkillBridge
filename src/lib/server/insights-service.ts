@@ -11,7 +11,7 @@ import { modelInsightsSchema, type InsightsInput, type ModelInsights, type Store
 import { validateInsights, type ValidatedInsights } from "@/lib/insights/validate";
 import { applicationOf, profileSkills } from "@/lib/skills/schema";
 import { profileView } from "./profile-view";
-import { latestSkillAnalysis, skillReview } from "./skills-service";
+import { latestSkillAnalysis, personTexts, skillReview } from "./skills-service";
 
 const KIND = "insights";
 const DAILY_LIMIT = Number(process.env.SKILLBRIDGE_DAILY_ANALYSIS_LIMIT ?? 10);
@@ -122,13 +122,15 @@ export async function runInsights(row: ProfileRow, { force = false }: { force?: 
   }
 
   let validated: ValidatedInsights | null = null;
+  // The person's own words: AI text may only repeat figures found here.
+  const own = await personTexts(row);
   if (mode === "demo") {
-    validated = validateInsights(buildDemoInsights(input), input);
+    validated = validateInsights(buildDemoInsights(input), input, own);
   } else {
     try {
       for (let attempt = 0; attempt < 2 && !validated; attempt++) {
         const raw = await callModel(input);
-        if (raw) validated = validateInsights(raw, input);
+        if (raw) validated = validateInsights(raw, input, own);
         if (!validated) console.warn(`[insights] attempt ${attempt + 1} produced no valid result`);
       }
     } catch (error) {

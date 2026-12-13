@@ -1,4 +1,5 @@
 import "server-only";
+import { personTexts } from "./skills-service";
 import { randomUUID } from "node:crypto";
 import { and, count, desc, eq, gte } from "drizzle-orm";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -290,13 +291,15 @@ async function makeProjects(row: ProfileRow, { pathId, force = false }: { pathId
   }
 
   let validated: ValidatedProjects | null = null;
+  // The person's own words: AI text may only repeat figures found here.
+  const own = await personTexts(row);
   if (mode === "demo") {
-    validated = validateProjects(buildDemoProjects(input), input);
+    validated = validateProjects(buildDemoProjects(input), input, own);
   } else {
     try {
       for (let attempt = 0; attempt < 2 && !validated; attempt++) {
         const raw = await callModel(input);
-        if (raw) validated = validateProjects(raw, input);
+        if (raw) validated = validateProjects(raw, input, own);
         if (!validated) console.warn(`[projects] attempt ${attempt + 1} produced no valid result`);
       }
     } catch (error) {

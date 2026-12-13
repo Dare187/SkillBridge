@@ -30,6 +30,19 @@ const MAX_IMAGE_BYTES = 3_700_000;
 
 type ImageMeta = { id: string; profileId: string; name: string; mimeType: string; sizeBytes: number };
 
+/**
+ * The person's own words: everything they shared (answers, stories, links, documents) plus what they wrote
+ * when correcting their skills. AI text may only use figures that appear here (see lib/ai/figures).
+ */
+export async function personTexts(row: ProfileRow): Promise<string[]> {
+  const sources = collectSources(await discoveryInput(row));
+  const decisions = Object.values(skillReview(row));
+  return [
+    ...sources.map((s) => `${s.label} ${s.text}`),
+    ...decisions.flatMap((d) => [d.name ?? "", d.explanation ?? "", ...(d.addedEvidence ?? [])]),
+  ];
+}
+
 /** Everything the person has shared that the analysis may use, gathered from the profile. */
 export async function discoveryInput(row: ProfileRow): Promise<DiscoveryInput & { imageFiles: ImageMeta[] }> {
   const view = await profileView(row);
