@@ -48,6 +48,20 @@ Ticked items have been checked or completed. Each major section gets its own pul
 - [x] Select a career and go to its roadmap: "Choose this career" opens the roadmap with that career selected
 - Fixed: demo careers could count the same skill twice in one path
 
-## 5–12
+## 5. My Roadmap
+
+- [x] Generate a 90-day roadmap for the chosen career (opens from "Choose this career")
+- [x] Three phases: Learn, Build, Get Ready (shown as tabs, one at a time)
+- [x] Practical tasks with step-by-step instructions ("How to do it")
+- [x] Estimated time for each task, plus hours left overall
+- [x] Expected results for each task ("You'll have") and a milestone for each phase
+- [x] Mark tasks complete
+- [x] Save progress automatically (with a "Saved" indicator)
+- [x] Show overall progress and the next recommended task
+- Simpler page: full table moved behind "See the whole plan as a table"
+- Fixed: finishing a phase no longer jumps the page to the next phase mid-click
+- Fixed: "Make the other roadmaps" button overflowed on phones
+
+## 6–12
 
 Not started. See the full list in the project brief.
