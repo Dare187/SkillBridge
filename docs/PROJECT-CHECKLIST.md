@@ -25,6 +25,16 @@ Ticked items have been checked or completed. Each major section gets its own pul
 - "AI-inferred" is now labelled "Potential"
 - Demo mode recognises answers from the new cards (bookkeeping, marketing, teamwork)
 
-## 3–12
+## 3. Skills Profile
+
+- [x] Display all discovered skills
+- [x] Show evidence supporting each skill (one quote up front, the rest under "Show details")
+- [x] Label skills as Demonstrated, Self-reported or Potential
+- [x] Confidence levels with a one-line explanation of what each label means
+- [x] Confirm, edit or reject skills
+- [x] Add missing evidence: "Add evidence" on each skill (up to 3 examples). Examples are read by the next analysis as the person's own words, so a self-reported skill can become Demonstrated. The page prompts "Update your skills" when there's new evidence
+- [x] All decisions saved (confirm, edit, remove, added skills, added examples) and kept when the analysis is re-run
+
+## 4–12
 
 Not started. See the full list in the project brief.

@@ -25,6 +25,8 @@ export type DiscoveryInput = {
   documents: Array<{ id: string; kind: "cv" | "portfolio"; name: string; text: string }>;
   images: Array<{ id: string; name: string }>;
   accounts: Array<{ platform: PlatformId; data: ImportedData }>;
+  /** Examples the person added on the skills page to back up a skill. */
+  addedEvidence?: Array<{ skillId: string; skillName: string; text: string }>;
 };
 
 export function collectSources(input: DiscoveryInput): EvidenceSource[] {
@@ -64,6 +66,10 @@ export function collectSources(input: DiscoveryInput): EvidenceSource[] {
       sources.push({ id: `account:${platform}:${item.id}`, kind: "account", label: `${label} ${what}: ${item.title} (connected)`, text: item.text, concrete: true });
     }
   }
+  (input.addedEvidence ?? []).forEach((e, i) => {
+    // Their own written example of work, like a story, so it can show a skill was demonstrated.
+    sources.push({ id: `added:${e.skillId}:${i}`, kind: "entry", label: `Example you added: ${e.skillName}`, text: e.text, concrete: true });
+  });
   // Career interests are what the person wants, not what they can do, so they are never evidence.
   return sources;
 }
