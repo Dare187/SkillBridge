@@ -105,6 +105,27 @@ Ticked items have been checked or completed. Each major section gets its own pul
 - [x] Proof-of-work projects (finished, self-reported)
 - [x] Manage information and connections (manage links, delete data or leave the demo)
 
-## 9–12
+## 9. AI Intelligence
+
+Live AI was checked only with a simulated AI client in automated tests, because no real Anthropic API key is available here. A real-key run is still needed. Demo mode was checked in the browser on desktop and mobile.
+
+- [x] AI skill discovery works (live request settings, validation, storage; simulated client)
+- [x] AI skill insights work (simulated client)
+- [x] AI career recommendations work (simulated client)
+- [x] AI roadmap generation works (simulated client)
+- [x] AI proof-of-work recommendations work (simulated client)
+- [x] Every skill has supporting evidence: each quote must appear in what the person shared, and skills without evidence are removed
+- [x] AI can't invent experience or achievements with figures. Every generated text field in all five features is checked:
+  - Figures that aren't in the person's own words are removed from statements about the person: years of experience, percentages, customer counts, money, awards. Spelled-out numbers ("five years") and vague amounts ("hundreds of customers") are caught too.
+  - Plan text keeps targets, durations, dates and task numbers ("2 hours a week", "by day 30", "make 3 flyers").
+  - SkillBridge's own counts ("we found 4 skills") are kept.
+  - The person's own figures ("2 years", "three small businesses", "2023") are kept.
+  - Known limit: claims without any number (for example "you led a team") are not caught by this check; the evidence and skill rules cover skills, but not every sentence.
+- [x] Work preferences are never described as a scientifically validated personality result (AI text with such claims is removed; the report section is now called "Work style and traits")
+- [x] Users can correct AI results (confirm, edit, remove, add examples, add skills, re-run); changes stay after a refresh
+- [x] AI errors and unavailable services: refusals, cut-off answers, timeouts, busy or unreachable service and a bad key all show a friendly message, and nothing is saved
+- [x] API keys and AI calls stay on the server (the AI client is server-only, and no client component imports it)
+
+## 10–12
 
 Not started. See the full list in the project brief.

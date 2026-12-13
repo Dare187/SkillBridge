@@ -1,4 +1,6 @@
+import { figureGuard } from "@/lib/ai/figures";
 import { ADULT_ROUTE, cleanText as clean, flaggedText as flagged } from "@/lib/guards";
+import { planFigures } from "@/lib/roadmap/validate";
 import { skillResolver } from "@/lib/skill-match";
 import { skillId } from "@/lib/skills/schema";
 import { projectsSchema, type ModelProjects, type Project, type Projects, type ProjectsInput } from "./schema";
@@ -11,15 +13,19 @@ export type ValidatedProjects = { projects: Projects; removedClaims: number };
  * - clear steps (3 to 6), something to hand in, and evidence to capture
  * - no pay figures, ability judgements or engagement numbers
  * - nothing aimed at jobs or internships for under-16s
+ * - requirements such as "make 3 flyers" are fine, but a claim about the person may only use figures they gave us
+ * `own` is the person's own words (everything they shared).
  */
-export function validateProjects(raw: ModelProjects, input: ProjectsInput): ValidatedProjects | null {
+export function validateProjects(raw: ModelProjects, input: ProjectsInput, own: string[] = []): ValidatedProjects | null {
   let removed = 0;
   const resolve = skillResolver(input.path.gaps.map((g) => g.name), input.haveSkills);
   const under16 = input.ageBand === "under-16";
   const okText = (t: string) => !flagged(t) && !(under16 && ADULT_ROUTE.test(t));
+  const figures = figureGuard(planFigures(input, ...own), (t) => !okText(t));
+  const plan = figures.plan;
 
   const list = (items: string[], min: number, max: number) => {
-    const kept = items.map(clean).filter((t) => t.length >= min && okText(t));
+    const kept = items.map((t) => plan(clean(t))).filter((t) => t.length >= min && okText(t));
     removed += items.length - kept.length;
     return kept.map((t) => t.slice(0, max));
   };
@@ -28,9 +34,9 @@ export function validateProjects(raw: ModelProjects, input: ProjectsInput): Vali
   const ids = new Set<string>();
   for (const p of raw.projects) {
     const title = clean(p.title);
-    const summary = clean(p.summary);
-    const showEmployers = clean(p.showEmployers);
-    if ([title, summary, showEmployers].some((t) => !okText(t)) || title.length < 3 || summary.length < 10 || showEmployers.length < 10) {
+    const summary = plan(clean(p.summary));
+    const showEmployers = plan(clean(p.showEmployers));
+    if ([title, summary, showEmployers].some((t) => !okText(t)) || !figures.ok(title, "plan") || title.length < 3 || summary.length < 10 || showEmployers.length < 10) {
       removed++;
       continue;
     }
@@ -67,11 +73,11 @@ export function validateProjects(raw: ModelProjects, input: ProjectsInput): Vali
   if (projects.length > 3) removed += projects.length - 3;
   const ordered = [...projects.filter((p) => p.level === "starter"), ...projects.filter((p) => p.level === "stretch")].slice(0, 3);
 
-  let intro = clean(raw.intro).slice(0, 600);
+  let intro = plan(clean(raw.intro)).slice(0, 600);
   if (intro.length < 10 || flagged(intro)) {
     removed++;
     intro = `Practical projects towards ${input.path.title.toLowerCase()} that give you real work to show.`;
   }
   const parsed = projectsSchema.safeParse({ intro, projects: ordered });
-  return parsed.success ? { projects: parsed.data, removedClaims: removed } : null;
+  return parsed.success ? { projects: parsed.data, removedClaims: removed + figures.removed } : null;
 }

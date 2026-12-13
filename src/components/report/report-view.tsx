@@ -81,7 +81,7 @@ export function ReportView() {
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <nav aria-label="Report sections" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-terracotta-700">
-          {["Profile", "Personality", "Strengths", "Careers", "Gaps", "Future of work", "Roadmaps", "Start here", "Next steps"].map((t, i) => (
+          {["Profile", "Work style", "Strengths", "Careers", "Gaps", "Future of work", "Roadmaps", "Start here", "Next steps"].map((t, i) => (
             <a key={t} href={`#s${i + 1}`} className="hover:underline">
               {i + 1}. {t}
             </a>
@@ -128,7 +128,7 @@ export function ReportView() {
         ) : null}
       </Section>
 
-      <Section n={2} id="s2" title="Personality assessment">
+      <Section n={2} id="s2" title="Work style and traits">
         <p className="max-w-3xl text-sm text-muted">
           Two views: how you said you like to work, and the traits your experiences show. Neither is a clinical or psychological assessment.
         </p>

@@ -1,4 +1,5 @@
 import "server-only";
+import { personTexts } from "./skills-service";
 import { randomUUID } from "node:crypto";
 import { and, count, desc, eq, gte } from "drizzle-orm";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -155,13 +156,15 @@ export async function runRoadmap(
   }
 
   let validated: ValidatedRoadmap | null = null;
+  // The person's own words: AI text may only repeat figures found here.
+  const own = await personTexts(row);
   if (mode === "demo") {
-    validated = validateRoadmap(buildDemoRoadmap(input), input);
+    validated = validateRoadmap(buildDemoRoadmap(input), input, own);
   } else {
     try {
       for (let attempt = 0; attempt < 2 && !validated; attempt++) {
         const raw = await callModel(input);
-        if (raw) validated = validateRoadmap(raw, input);
+        if (raw) validated = validateRoadmap(raw, input, own);
         if (!validated) console.warn(`[roadmap] attempt ${attempt + 1} produced no valid result`);
       }
     } catch (error) {
