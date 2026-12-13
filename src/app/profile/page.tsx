@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "My Profile" };
 export default function ProfilePage() {
   return (
     <Container className="py-12 sm:py-16">
-      <PageIntro eyebrow="My Profile" title="Your details and your data.">
-        Edit what you told us, manage connected accounts and files, or delete everything. You stay in control of what SkillBridge keeps.
+      <PageIntro eyebrow="My Profile" title="Everything about you, in one place.">
+        See and edit what you&rsquo;ve told us, your skills and your work. You stay in control of what SkillBridge keeps.
       </PageIntro>
       <div className="mt-12">
         <ProfileSettings />

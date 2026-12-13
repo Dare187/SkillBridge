@@ -92,6 +92,19 @@ Ticked items have been checked or completed. Each major section gets its own pul
 - [x] Ready for real providers: provider interface, listing checks (schema, https-only public links, expired and duplicate listings dropped), docs/OPPORTUNITY-PROVIDERS.md
 - Simpler cards: summary and reasons up front, skills, deadline and apply link behind "Show details"
 
-## 8–12
+## 8. My Profile
+
+- [x] Personal information (name, age range, location, situation) with a "filled in" progress header
+- [x] Edit information: every Edit link opens the right step and "Save and back to profile" returns here
+- [x] Education and experience (education, written stories by section, activities)
+- [x] Discovered and confirmed skills (confirmed list, how many still to check)
+- [x] Work preferences (strongest three and best setting)
+- [x] Connected accounts (GitHub and YouTube status; tokens never sent to the browser)
+- [x] Portfolio links and uploaded documents (only the owner can open files)
+- [x] Career interests, chosen career and career paths
+- [x] Proof-of-work projects (finished, self-reported)
+- [x] Manage information and connections (manage links, delete data or leave the demo)
+
+## 9–12
 
 Not started. See the full list in the project brief.
