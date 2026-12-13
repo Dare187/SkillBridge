@@ -77,6 +77,21 @@ Ticked items have been checked or completed. Each major section gets its own pul
 - Switching career keeps finished projects on My Profile
 - Older saved proof loads unchanged, with an empty steps list
 
-## 7–12
+## 7. Opportunities
+
+- [x] Internships
+- [x] Entry-level jobs
+- [x] Graduate programmes (new type, sample listings added)
+- [x] Scholarships (new type, sample listings added) and training
+- [x] Mentorship
+- [x] Volunteering and community (volunteer, church, community projects and groups in one filter)
+- [x] Matched to the person's career paths, skills, skill gaps and interests, with age rules
+- [x] Search (every word, across role, skills, place and organisation) and filters (type, remote/in person, location, saved)
+- [x] "Why it matches you" on every listing, from the person's own results
+- [x] Every sample listing labelled "Sample", fictional organisations, no application links
+- [x] Ready for real providers: provider interface, listing checks (schema, https-only public links, expired and duplicate listings dropped), docs/OPPORTUNITY-PROVIDERS.md
+- Simpler cards: summary and reasons up front, skills, deadline and apply link behind "Show details"
+
+## 8–12
 
 Not started. See the full list in the project brief.

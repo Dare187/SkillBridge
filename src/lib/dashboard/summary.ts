@@ -94,12 +94,12 @@ type CatalogueListing = {
   format: string;
   reasons: Array<{ text: string }>;
   applyUrl?: string | null;
+  source?: { provider: string; sample: boolean };
 };
 
 /**
- * A matched listing as the dashboard shows it. Every listing comes from the built-in sample catalogue,
- * so it is always labelled a sample, even if it carries an application link, until a genuine external
- * opportunity feed is connected.
+ * A matched listing as the dashboard shows it. A listing is labelled a sample unless a real provider
+ * says otherwise, so the built-in catalogue is always marked, even if it carries an application link.
  */
 export function dashboardOpportunity(o: CatalogueListing, typeLabel: string) {
   return {
@@ -111,6 +111,6 @@ export function dashboardOpportunity(o: CatalogueListing, typeLabel: string) {
     location: o.location,
     format: o.format,
     reason: o.reasons[0]?.text ?? null,
-    sample: true as const,
+    sample: o.source?.sample !== false,
   };
 }
