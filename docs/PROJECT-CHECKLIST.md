@@ -35,6 +35,19 @@ Ticked items have been checked or completed. Each major section gets its own pul
 - [x] Add missing evidence: "Add evidence" on each skill (up to 3 examples). Examples are read by the next analysis as the person's own words, so a self-reported skill can become Demonstrated. The page prompts "Update your skills" when there's new evidence
 - [x] All decisions saved (confirm, edit, remove, added skills, added examples) and kept when the analysis is re-run
 
-## 4–12
+## 4. Career Paths
+
+- [x] Top three recommended careers, best indicative fit first ("Best match", "Option 2", "Option 3")
+- [x] A short, clear reason for each (one sentence)
+- [x] Skills the user already has (green chips)
+- [x] Skills to develop (needed-to-start first)
+- [x] How existing evidence supports each recommendation ("Why we think this" quotes the person's own words; every skill's evidence under "Show details")
+- [x] Indicative fit score with a plain label (Strong / Good / Possible fit) and what it rests on most; the six-part breakdown under "Show details"
+- [x] Career comparison: side-by-side table on desktop, one block per career on phones
+- [x] Detailed evidence, scores and notes behind "Show details"
+- [x] Select a career and go to its roadmap: "Choose this career" opens the roadmap with that career selected
+- Fixed: demo careers could count the same skill twice in one path
+
+## 5–12
 
 Not started. See the full list in the project brief.
