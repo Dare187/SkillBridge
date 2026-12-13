@@ -156,7 +156,7 @@ export function RoadmapView() {
   const demoBanner =
     data.mode === "demo" ? (
       <Notice tone="gold" className="mb-8">
-        <strong className="font-semibold">Demo mode.</strong> Live AI isn&rsquo;t switched on, so this plan comes from simple rules.
+        <strong className="font-semibold">Sample plan</strong> from simple rules.
       </Notice>
     ) : null;
 

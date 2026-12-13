@@ -117,7 +117,7 @@ export function CareersView() {
   const demoBanner =
     data.mode === "demo" ? (
       <Notice tone="gold" className="mb-8">
-        <strong className="font-semibold">Demo mode.</strong> Live AI isn&rsquo;t switched on, so these come from simple rules.
+        <strong className="font-semibold">Sample results</strong> from simple rules.
       </Notice>
     ) : null;
 

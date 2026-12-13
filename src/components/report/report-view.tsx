@@ -75,8 +75,7 @@ export function ReportView() {
     <div className="space-y-12">
       {report.mode === "demo" ? (
         <Notice tone="gold" className="print:hidden">
-          <strong className="font-semibold">Demo report.</strong> The AI isn&rsquo;t connected yet, so parts of this come
-          from simple rules. Once the AI key is added, it becomes more personal.
+          <strong className="font-semibold">Sample report</strong> from simple rules.
         </Notice>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
