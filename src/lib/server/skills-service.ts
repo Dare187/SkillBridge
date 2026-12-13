@@ -30,6 +30,19 @@ const MAX_IMAGE_BYTES = 3_700_000;
 
 type ImageMeta = { id: string; profileId: string; name: string; mimeType: string; sizeBytes: number };
 
+/**
+ * The person's own words: everything they shared (answers, stories, links, documents) plus what they wrote
+ * when correcting their skills. AI text may only use figures that appear here (see lib/ai/figures).
+ */
+export async function personTexts(row: ProfileRow): Promise<string[]> {
+  const sources = collectSources(await discoveryInput(row));
+  const decisions = Object.values(skillReview(row));
+  return [
+    ...sources.map((s) => `${s.label} ${s.text}`),
+    ...decisions.flatMap((d) => [d.name ?? "", d.explanation ?? "", ...(d.addedEvidence ?? [])]),
+  ];
+}
+
 /** Everything the person has shared that the analysis may use, gathered from the profile. */
 export async function discoveryInput(row: ProfileRow): Promise<DiscoveryInput & { imageFiles: ImageMeta[] }> {
   const view = await profileView(row);
@@ -52,7 +65,18 @@ export async function discoveryInput(row: ProfileRow): Promise<DiscoveryInput & 
     documents,
     images: imageFiles.map(({ id, name }) => ({ id, name })),
     imageFiles,
+    addedEvidence: await addedEvidence(row),
   };
+}
+
+/** Examples written on the skills page, for skills that are still in the profile. */
+async function addedEvidence(row: ProfileRow): Promise<NonNullable<DiscoveryInput["addedEvidence"]>> {
+  const review = skillReview(row);
+  const analysis = await latestSkillAnalysis(row.id);
+  const names = new Map((analysis?.analysis.skills ?? []).map((s) => [s.id, s.name]));
+  return Object.entries(review).flatMap(([skillId, d]) =>
+    d.status === "removed" ? [] : (d.addedEvidence ?? []).map((text) => ({ skillId, skillName: d.name ?? names.get(skillId) ?? skillId, text })),
+  );
 }
 
 /** Hash of the analysis inputs, used to reuse a result and to tell the person when it's out of date. */
@@ -65,6 +89,8 @@ export function inputHash(input: DiscoveryInput): string {
     documents: input.documents.map((d) => d.id).sort(),
     images: input.images.map((i) => i.id).sort(),
     accounts: input.accounts.map((a) => ({ platform: a.platform, items: a.data.items.map((i) => i.text), bio: a.data.profile.bio })),
+    // Left out when empty so analyses saved before this field existed aren't marked out of date.
+    ...(input.addedEvidence?.length ? { added: input.addedEvidence.map((e) => [e.skillId, e.text]) } : {}),
   };
   return createHash("sha256").update(JSON.stringify(key)).digest("hex").slice(0, 32);
 }

@@ -10,6 +10,12 @@ import {
   ShoppingBag,
   Sparkles,
   Wrench,
+  Users,
+  Lightbulb,
+  BookOpen,
+  Store,
+  Music,
+  Handshake,
   type LucideIcon,
 } from "lucide-react";
 
@@ -24,5 +30,11 @@ export const activityIcons: Record<string, LucideIcon> = {
   volunteer: HandHeart,
   data: ChartColumn,
   repair: Wrench,
+  lead: Users,
+  problems: Lightbulb,
+  studying: BookOpen,
+  casual: Handshake,
+  business: Store,
+  hobby: Music,
   other: Sparkles,
 };

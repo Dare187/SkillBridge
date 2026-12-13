@@ -15,7 +15,7 @@ export function Badge({ tone = "terracotta", className, ...props }: ComponentPro
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset",
+        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tracking-[0.01em] ring-1 ring-inset",
         tones[tone],
         className,
       )}

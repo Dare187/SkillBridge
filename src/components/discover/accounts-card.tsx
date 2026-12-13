@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, CircleAlert, Lock, RefreshCw, ShieldCheck, X } from "lucide-react";
-import { statusLabels } from "@/lib/integrations/platforms";
+import { Check, CircleAlert, Info, Lock, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { statusLabels, type OtherPlatform } from "@/lib/integrations/platforms";
+import type { LinkType } from "@/lib/connect/links";
 import type { ConnectionView, PlatformId, PlatformInfo } from "@/lib/integrations/types";
 import { api, ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
@@ -11,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-type ConnectData = { platforms: PlatformInfo[]; connections: ConnectionView[] };
+type ConnectData = { platforms: PlatformInfo[]; otherPlatforms: OtherPlatform[]; demo: boolean; connections: ConnectionView[] };
 
 const errorMessages: Record<string, string> = {
   denied: "You didn't grant permission, so nothing was connected. You can try again or add a link instead.",
@@ -20,13 +21,18 @@ const errorMessages: Record<string, string> = {
   unavailable: "The platform isn't responding right now. Please try again later.",
   rate_limited: "The platform is limiting requests right now. Please try again later.",
   revoked: "Access was refused. Please try again.",
-  not_available: "That connection isn't available yet.",
+  missing_permission: "The read-only permission SkillBridge needs wasn't ticked, so nothing was connected. Try again and leave it ticked, or add a link instead.",
+  not_available: "Connecting isn't switched on for this SkillBridge site yet. Add a link instead.",
   guardian: "A parent or guardian needs to agree before you connect accounts.",
+  demo: "You're exploring the demo profile, so connecting real accounts is turned off.",
 };
 
-const statusTone = { available: "sage", not_configured: "neutral", approval_required: "gold", limited: "neutral", unavailable: "neutral" } as const;
+const statusTone = { available: "sage", not_configured: "neutral" } as const;
 
-export function AccountsCard({ onPreferLink }: { onPreferLink: (platform: PlatformId) => void }) {
+/** Link types for the two platforms that can also be connected directly. */
+const linkFor: Record<PlatformId, LinkType> = { github: "github", youtube: "youtube" };
+
+export function AccountsCard({ onPreferLink }: { onPreferLink: (type: LinkType) => void }) {
   const params = useSearchParams();
   const [data, setData] = useState<ConnectData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,8 +65,8 @@ export function AccountsCard({ onPreferLink }: { onPreferLink: (platform: Platfo
         <div>
           <h3 className="text-lg">Connect your accounts</h3>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Connections use each platform&rsquo;s official sign-in. We&rsquo;ll never ask for your password, we only read
-            what you approve, and you can disconnect at any time.
+            Sign in on GitHub&rsquo;s or Google&rsquo;s own page to share your work. SkillBridge never sees or asks for
+            your password. Read-only, and you can disconnect at any time.
           </p>
         </div>
       </div>
@@ -86,9 +92,17 @@ export function AccountsCard({ onPreferLink }: { onPreferLink: (platform: Platfo
         {error ? <p role="alert" className="mt-4 text-sm font-medium text-danger">{error}</p> : null}
       </div>
 
+      {data?.demo ? (
+        <p className="mt-5 flex items-start gap-2 rounded-[var(--radius-control)] border border-gold/40 bg-gold-100/50 px-4 py-3 text-sm text-espresso-700">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>You&rsquo;re exploring the demo profile. Tunde is fictional, so connecting real accounts is turned off here.</span>
+        </p>
+      ) : null}
+
       {!data ? (
         <p className="mt-5 text-sm text-muted">Loading…</p>
       ) : (
+        <>
         <ul className="mt-5 space-y-2">
           {data.platforms.map((p) => (
             <PlatformRow
@@ -98,10 +112,13 @@ export function AccountsCard({ onPreferLink }: { onPreferLink: (platform: Platfo
               open={open === p.id}
               onToggle={() => setOpen(open === p.id ? null : p.id)}
               onChange={(connections) => setData({ ...data, connections })}
-              onPreferLink={() => onPreferLink(p.id)}
+              demo={data.demo}
+              onPreferLink={() => onPreferLink(linkFor[p.id])}
             />
           ))}
         </ul>
+        <OtherPlatforms platforms={data.otherPlatforms} onPreferLink={onPreferLink} />
+        </>
       )}
     </Card>
   );
@@ -113,6 +130,7 @@ function PlatformRow({
   open,
   onToggle,
   onChange,
+  demo,
   onPreferLink,
 }: {
   platform: PlatformInfo;
@@ -120,6 +138,7 @@ function PlatformRow({
   open: boolean;
   onToggle: () => void;
   onChange: (c: ConnectionView[]) => void;
+  demo: boolean;
   onPreferLink: () => void;
 }) {
   const [agreed, setAgreed] = useState(false);
@@ -134,6 +153,10 @@ function PlatformRow({
       onChange((await api<{ connections: ConnectionView[] }>(`/api/connect/${platform.id}/sync`, { method: "POST" })).connections);
     } catch (e) {
       setMessage(e instanceof ApiError ? e.message : "Sync failed.");
+      // The server records why it failed (for example access was revoked): show that status now.
+      await api<{ connections: ConnectionView[] }>("/api/connect")
+        .then((d) => onChange(d.connections))
+        .catch(() => {});
     } finally {
       setBusy(null);
     }
@@ -173,7 +196,7 @@ function PlatformRow({
               {connection.displayName ? <span className="font-normal text-muted"> · {connection.displayName}</span> : null}
             </span>
             <Badge tone={healthy ? "sage" : "gold"} className="mt-0.5 px-2 py-0.5 text-[0.65rem]">
-              {healthy ? "Connected" : "Needs reconnecting"}
+              {healthy ? "Connected · signed in" : "Needs reconnecting"}
             </Badge>
           </span>
           <div className="flex gap-1">
@@ -215,15 +238,15 @@ function PlatformRow({
     );
   }
 
-  const available = platform.status === "available";
+  const available = platform.status === "available" && !demo;
   return (
     <li data-platform={platform.id} className="rounded-[var(--radius-control)] border border-line bg-paper px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
         {initial}
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-espresso">{platform.label}</span>
-          <Badge tone={statusTone[platform.status]} className="mt-0.5 px-2 py-0.5 text-[0.65rem]">
-            {statusLabels[platform.status]}
+          <Badge tone={demo ? "neutral" : statusTone[platform.status]} className="mt-0.5 px-2 py-0.5 text-[0.65rem]">
+            {demo ? "Off in the demo" : statusLabels[platform.status]}
           </Badge>
         </span>
         {available ? (
@@ -236,10 +259,9 @@ function PlatformRow({
           </button>
         )}
       </div>
-      {!available ? (
+      {!available && !demo ? (
         <p className="mt-2 text-xs leading-relaxed text-muted">
-          {platform.status === "not_configured" ? `${platform.label} connections are built but not switched on yet. ` : platform.note ? `${platform.note} ` : ""}
-          {platform.fallback}
+          Connecting to {platform.label} isn&rsquo;t switched on for this SkillBridge site yet. Add your public {platform.label} link instead.
         </p>
       ) : null}
       {available && open ? (
@@ -284,5 +306,38 @@ function ConnectForm({ platform, label, disabled, variant = "primary" }: { platf
         {label}
       </Button>
     </form>
+  );
+}
+
+/** Platforms that can't be connected directly, with the honest reason and a link to add instead. */
+function OtherPlatforms({ platforms, onPreferLink }: { platforms: OtherPlatform[]; onPreferLink: (type: LinkType) => void }) {
+  return (
+    <details className="group mt-5 rounded-[var(--radius-control)] border border-line bg-paper px-4 py-3" data-testid="other-platforms">
+      <summary className="cursor-pointer text-sm font-semibold text-espresso marker:text-terracotta-700">
+        LinkedIn, Instagram, TikTok, Facebook or Behance?
+      </summary>
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        These can&rsquo;t be connected yet. Add a public link to your profile or work instead. SkillBridge saves the
+        link to show with your profile; it doesn&rsquo;t open the page, sign in or read your posts.
+      </p>
+      <ul className="mt-3 space-y-3">
+        {platforms.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-espresso">{p.label}</span>
+              <span className="block text-xs leading-relaxed text-muted">{p.reason}</span>
+            </span>
+            <button
+              type="button"
+              className="rounded px-2 py-1.5 text-xs font-semibold text-terracotta-700 hover:bg-terracotta-50"
+              onClick={() => onPreferLink(p.linkType)}
+              aria-label={`Add a public ${p.label} link instead`}
+            >
+              Add link
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

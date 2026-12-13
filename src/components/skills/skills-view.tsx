@@ -1,35 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { api, ApiError } from "@/lib/api-client";
+import { briefly } from "@/lib/dashboard/summary";
 import { manualSkills, type SkillReview, type StoredSkillAnalysis } from "@/lib/skills/schema";
 import { AddSkillCard } from "./add-skill-card";
-import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
 
 import { SkillReviewCard, type ReviewAction } from "./skill-review-card";
 import { SkillsOverview } from "./skills-overview";
+import { AnalysisSources } from "./analysis-sources";
 
 type SkillsResponse = { result: StoredSkillAnalysis | null; review: SkillReview; stale: boolean; ready?: boolean; mode: "live" | "demo" };
 
-const progressMessages = [
-  "Reading what you've shared…",
-  "Looking at your activities and answers…",
-  "Reading your CV and portfolio…",
-  "Matching each skill to its evidence…",
-  "Checking every quote against your own words…",
-];
 
 export function SkillsView() {
   const [data, setData] = useState<SkillsResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [showRemoved, setShowRemoved] = useState(false);
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -45,17 +40,25 @@ export function SkillsView() {
     void load();
   }, [load]);
 
+  // Arriving from "Discover my skills" (/skills?run=1): start the analysis once the saved state is known,
+  // unless there is already an up-to-date result. The flag is removed so a refresh doesn't run it again.
+  const autoRunChecked = useRef(false);
   useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setTick((t) => t + 1), 4000);
-    return () => clearInterval(id);
-  }, [running]);
+    if (autoRunChecked.current || !data) return;
+    autoRunChecked.current = true;
+    if (new URLSearchParams(window.location.search).get("run") !== "1") return;
+    window.history.replaceState(null, "", "/skills");
+    if (data.ready !== false && (!data.result || data.stale)) void run(false);
+  }, [data]);
+
 
   async function review(action: ReviewAction) {
     setReviewError(null);
     try {
       const res = await api<{ review: SkillReview }>("/api/analysis/skills/review", { method: "PUT", body: action });
       setData((d) => (d ? { ...d, review: res.review } : d));
+      // New evidence changes what the analysis reads, so refresh to show the "update" prompt.
+      if (action.action === "evidence") void load();
       return true;
     } catch (e) {
       setReviewError(e instanceof ApiError ? (e.issues[0]?.message ?? e.message) : "We couldn't save that. Please try again.");
@@ -66,7 +69,6 @@ export function SkillsView() {
   async function run(force: boolean) {
     setRunning(true);
     setRunError(null);
-    setTick(0);
     try {
       setData(await api<SkillsResponse>("/api/analysis/skills", { method: "POST", body: { force } }));
     } catch (e) {
@@ -93,22 +95,18 @@ export function SkillsView() {
   const demoBanner =
     data.mode === "demo" ? (
       <Notice tone="gold" className="mb-8">
-        <strong className="font-semibold">Demo analysis.</strong> The AI isn&rsquo;t connected yet, so these results come
-        from simple keyword matching on what you shared, and images aren&rsquo;t looked at. Once the AI key is added, you&rsquo;ll get a much richer analysis.
+        <strong className="font-semibold">Sample results</strong> from simple rules.
       </Notice>
     ) : null;
 
   if (running) {
     return (
-      <div className="max-w-xl">
+      <div className="max-w-3xl">
         {demoBanner}
-        <Card className="p-8 text-center">
-          <div className="mx-auto size-10 animate-spin rounded-full border-2 border-beige border-t-terracotta" aria-hidden />
-          <p role="status" aria-live="polite" className="mt-6 font-display text-3xl">
-            {progressMessages[tick % progressMessages.length]}
-          </p>
-          <p className="mt-3 text-sm text-muted">This can take up to a minute.</p>
-        </Card>
+        <p role="status" aria-live="polite" className="font-display text-4xl">
+          Finding the skills in what you&rsquo;ve done…
+        </p>
+        <p className="mt-2 text-sm text-muted">This takes about a minute.</p>
       </div>
     );
   }
@@ -128,13 +126,18 @@ export function SkillsView() {
           <p className="label-caps text-muted">Ready when you are</p>
           <p className="mt-4 font-display text-4xl leading-tight">Let&rsquo;s find the skills in what you&rsquo;ve done.</p>
           <p className="mt-4 text-sm leading-relaxed text-espresso-700">
-            We&rsquo;ll look at your activities, answers, stories, files and links. Every skill comes with the evidence
-            behind it, and you decide which ones to keep. We never add experience you didn&rsquo;t mention.
+            We only use what you shared, and you choose which skills to keep.
           </p>
           <Button size="lg" className="mt-8" onClick={() => run(false)}>
-            Find my skills
+            Discover my skills
           </Button>
         </div>
+        <details className="mt-6 text-sm">
+          <summary className="cursor-pointer font-semibold text-terracotta-700">See what we&rsquo;ll read</summary>
+          <div className="mt-4">
+            <AnalysisSources running={false} />
+          </div>
+        </details>
       </div>
     );
   }
@@ -157,45 +160,31 @@ export function SkillsView() {
       {errorPanel}
       {data.stale ? (
         <Notice className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <span>You&rsquo;ve added or changed things since this analysis. Your decisions will be kept.</span>
+          <span>You&rsquo;ve added new information. Update your skills to include it. Your choices are kept.</span>
           <Button variant="secondary" onClick={() => run(false)}>
             Update analysis
           </Button>
         </Notice>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <div className="rounded-[var(--radius-card)] bg-espresso p-8 text-ivory sm:p-10">
-          <p className="label-caps text-terracotta">What we found</p>
-          <p className="mt-4 text-lg leading-relaxed text-beige">{analysis.summary}</p>
+      <div className="flex flex-col gap-5 rounded-[var(--radius-card)] bg-espresso p-6 text-ivory sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div className="max-w-2xl">
+          <p className="font-display text-3xl leading-tight sm:text-4xl">
+            We found {active.length + added.length} {active.length + added.length === 1 ? "skill" : "skills"}.
+          </p>
+          <p className="mt-2 text-beige">{briefly(analysis.summary)}</p>
+          <p className="mt-3 text-sm text-beige">
+            <span className="font-semibold text-ivory">{confirmed}</span> confirmed · <span className="font-semibold text-ivory">{toReview}</span> to check
+          </p>
         </div>
-        <Card className="flex flex-col justify-center">
-          <dl className="grid grid-cols-2 gap-6 text-center">
-            <div>
-              <dt className="label-caps text-muted">Confirmed</dt>
-              <dd className="mt-2 text-5xl font-light text-sage-700">{confirmed}</dd>
-            </div>
-            <div>
-              <dt className="label-caps text-muted">To review</dt>
-              <dd className="mt-2 text-5xl font-light text-espresso">{toReview}</dd>
-            </div>
-          </dl>
-          {toReview > 0 ? (
-            <Button variant="secondary" className="mt-6" onClick={confirmAll}>
-              Confirm all {toReview}
-            </Button>
-          ) : null}
-        </Card>
+        {toReview > 0 ? (
+          <Button className="shrink-0 bg-terracotta text-espresso-900 hover:bg-terracotta-600 hover:text-paper" onClick={confirmAll}>
+            Confirm all {toReview}
+          </Button>
+        ) : null}
       </div>
 
-      <SkillsOverview analysis={analysis} decisions={decisions} />
-
-      <p className="mt-12 max-w-3xl text-sm leading-relaxed text-muted">
-        Check each skill. <strong className="font-semibold text-espresso">Confirm</strong> the ones that are right,{" "}
-        <strong className="font-semibold text-espresso">edit</strong> the name or wording, and{" "}
-        <strong className="font-semibold text-espresso">remove</strong> anything that doesn&rsquo;t fit. Only confirmed
-        skills, and clearly labelled unconfirmed ones, go into your profile.
-      </p>
+      <p className="mt-8 text-sm text-muted">Keep the skills that are right, edit any wording, and remove anything that doesn&rsquo;t fit.</p>
 
       {reviewError ? (
         <p role="alert" className="mt-4 rounded-[var(--radius-control)] border border-danger/20 bg-danger-50 px-4 py-3 text-sm font-medium text-danger">
@@ -203,7 +192,7 @@ export function SkillsView() {
         </p>
       ) : null}
 
-      <ul className="mt-6 grid gap-6 md:grid-cols-2">
+      <ul className="mt-4 grid gap-5 md:grid-cols-2">
         {active.map((skill) => (
           <li key={skill.id}>
             <SkillReviewCard skill={skill} decision={decisions[skill.id]} onAction={review} />
@@ -241,13 +230,10 @@ export function SkillsView() {
 
       {analysis.moreInfoRequests.length ? (
         <Card className="mt-10 border-gold/40 bg-gold-100/40 p-6 sm:p-8">
-          <p className="label-caps text-gold-700">Help us find more</p>
-          <p className="mt-3 text-sm leading-relaxed text-espresso-700">
-            We didn&rsquo;t have enough detail to confirm some skills. Answering any of these in a short story could
-            reveal more:
-          </p>
+          <p className="label-caps text-gold-700">Want to find more skills?</p>
+          <p className="mt-3 text-sm leading-relaxed text-espresso-700">Tell us about one of these in a short story:</p>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-espresso">
-            {analysis.moreInfoRequests.map((q) => (
+            {analysis.moreInfoRequests.slice(0, 3).map((q) => (
               <li key={q}>{q}</li>
             ))}
           </ul>
@@ -257,37 +243,35 @@ export function SkillsView() {
         </Card>
       ) : null}
 
-      <div className="mt-10 flex flex-col gap-4 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted">
-          Analysed {new Date(createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.
-          {removedClaims > 0
-            ? ` We left out ${removedClaims} suggestion${removedClaims === 1 ? "" : "s"} we couldn't match to what you shared.`
-            : " Every skill is matched to what you shared."}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <ButtonLink href="/experience" variant="secondary">
-            Add more experience
-          </ButtonLink>
-          <Button variant="secondary" onClick={() => run(true)}>
-            Run again
-          </Button>
-        </div>
+      <div className="mt-10 flex flex-col gap-4 rounded-[var(--radius-card)] bg-sage-100 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm leading-relaxed text-sage-700">Next: see where your skills can take you.</p>
+        <ButtonLink href="/insights">Continue</ButtonLink>
       </div>
 
-      <div className="mt-8 flex flex-col gap-4 rounded-[var(--radius-card)] bg-sage-100 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm leading-relaxed text-sage-700">
-          Next: bring your skills together with how you like to work, and see directions worth exploring.
-        </p>
-        <ButtonLink href="/insights">See my combined profile</ButtonLink>
+      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <Link href="/experience" className="font-semibold text-terracotta-700 underline-offset-4 hover:underline">
+          Add more experience
+        </Link>
+        <button type="button" className="font-semibold text-terracotta-700 underline-offset-4 hover:underline" onClick={() => run(true)}>
+          Run again
+        </button>
+        <button type="button" className="font-semibold text-muted underline-offset-4 hover:text-espresso hover:underline" aria-expanded={showBreakdown} onClick={() => setShowBreakdown((v) => !v)}>
+          {showBreakdown ? "Hide full breakdown" : "See full breakdown"}
+        </button>
       </div>
-      <p className="mt-6 text-xs leading-relaxed text-muted">
-        <Badge tone="neutral" className="mr-2">Key</Badge>
-        <strong className="font-semibold">Demonstrated</strong>: shown in work you described, uploaded or connected.{" "}
-        <strong className="font-semibold">Self-reported</strong>: based on what you ticked or told us.{" "}
-        <strong className="font-semibold">AI-inferred</strong>: not shown yet, but the AI thinks it&rsquo;s within reach.
-        No skill here is &ldquo;verified&rdquo;: the AI reads your evidence, it doesn&rsquo;t certify you. Confidence
-        reflects the evidence you gave, not your ability, and likes or follower counts are never used.
-      </p>
+
+      {showBreakdown ? (
+        <div>
+          <SkillsOverview analysis={analysis} decisions={decisions} />
+          <p className="mt-6 text-xs leading-relaxed text-muted">
+            <strong className="font-semibold">Demonstrated</strong>: shown in work you described, uploaded or connected.{" "}
+            <strong className="font-semibold">Self-reported</strong>: based on what you ticked or told us.{" "}
+            <strong className="font-semibold">Potential</strong>: not shown yet, but within reach. Confidence reflects your evidence, not your ability.
+            Analysed {new Date(createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.
+            {removedClaims > 0 ? ` We left out ${removedClaims} suggestion${removedClaims === 1 ? "" : "s"} we couldn't match to what you shared.` : ""}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

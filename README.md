@@ -53,14 +53,16 @@ AI runs only on the server (`src/lib/ai/client.ts`, `src/lib/server/skills-servi
 - Account connections (`src/lib/integrations/`, one service per platform) use official OAuth only:
   - **GitHub** (no scopes: public profile and repositories, read-only) and **YouTube** (`youtube.readonly`:
     channel and video titles/descriptions; view, like and subscriber counts are never requested; data is
-    deleted after 30 days) are built. They stay "Not set up yet" until their credentials, `SKILLBRIDGE_TOKEN_KEY`
-    and `SKILLBRIDGE_BASE_URL` are set (see `.env.example`).
-  - **Instagram, TikTok, Facebook** show "Approval required", **LinkedIn** "Limited" (its open API shares no
-    experience or skills) and **Behance** "Not available". Each offers a link or upload instead.
+    deleted after 30 days) are built. They show "Not switched on" until their credentials, `SKILLBRIDGE_TOKEN_KEY`
+    and `SKILLBRIDGE_BASE_URL` are set (see `.env.example` and `docs/INTEGRATIONS.md`).
+  - **LinkedIn, Instagram, TikTok, Facebook and Behance** can't be connected (they need platform approval, or
+    have no API for new apps). The Connect step explains why for each and offers a public link instead.
+  - Connecting is turned off on the fictional demo profile, so real accounts are never mixed with sample data.
   - Security: single-use OAuth state (hashed, bound to the visitor and platform, 10-minute expiry), PKCE,
     fixed redirect URIs, start via POST only, tokens encrypted with AES-256-GCM and never sent to the browser,
     refresh where supported, revoke on disconnect, and disconnect deletes imported data, including evidence
-    quotes in saved analyses. Logs never include tokens.
+    quotes in saved analyses; insights and career paths built on the account are withdrawn and roadmaps and
+    projects marked out of date (see `docs/INTEGRATIONS.md`). Logs never include tokens.
 - Age is collected at onboarding (no minimum age). Under-18s need a parent's or guardian's agreement before
   they can upload files or add links (Nigeria Data Protection Act 2023); this is enforced on the server.
 

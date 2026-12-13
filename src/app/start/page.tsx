@@ -12,7 +12,7 @@ export default function StartPage() {
     <Container className="grid gap-14 py-14 sm:py-20 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
       <div>
         <PageIntro eyebrow="Before you begin" title="Your SkillBridge journey.">
-          Seven steps, in order. Your answers are saved on this device as you go, so you can stop and come back.
+          The steps, in order. Your answers are saved on this device as you go, so you can stop and come back.
         </PageIntro>
         <Notice className="mt-8 max-w-md">
           We only use what you tell us. Please don&rsquo;t include private details like your address, ID numbers or

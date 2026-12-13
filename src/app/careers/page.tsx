@@ -11,10 +11,9 @@ export default function CareersPage() {
     <Container className="py-12 sm:py-16">
       <JourneyProgress current="careers" />
       <PageIntro eyebrow="Career paths" title="Where your skills can take you.">
-        Paths built on skills you&rsquo;ve already shown or told us about, with the skills to build next. How you like
-        to work helps order them, but never rules anything out.
+        Careers that use the skills you already have. Pick one to get your 90-day plan.
       </PageIntro>
-      <div className="mt-12">
+      <div className="mt-10">
         <CareersView />
       </div>
     </Container>

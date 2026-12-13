@@ -13,8 +13,20 @@ export type FollowUp = {
   /** Ask only when an earlier answer makes it relevant, so people aren't asked things they've already answered. */
   showIf?: { question: string; anyOf: string[] };
 };
+/** The five areas of life the activity cards are grouped under, plus a catch-all. */
+export const activityGroups = [
+  { id: "education", label: "Education and learning", hint: "School, university, courses and teaching others" },
+  { id: "work", label: "Work and informal work", hint: "Jobs, casual work, repairs and everyday problem-solving" },
+  { id: "business", label: "Side businesses", hint: "Selling, running a small business or managing pages for one" },
+  { id: "hobbies", label: "Hobbies and creative work", hint: "Things you make or do for fun" },
+  { id: "community", label: "Volunteering and community", hint: "Helping out, organising and leading groups" },
+  { id: "other", label: "Anything else", hint: "Something that doesn't fit above" },
+] as const;
+export type ActivityGroupId = (typeof activityGroups)[number]["id"];
+
 export type Activity = {
   id: string;
+  group: ActivityGroupId;
   label: string;
   /** Short noun phrase used in summaries, e.g. "Selling". */
   short: string;
@@ -30,17 +42,20 @@ const yesNo = o("Yes", "No");
 const baseActivities = [
   {
     id: "selling",
+    group: "business",
     label: "I sell products or services",
     short: "Selling",
     followUps: [
       { id: "selling.what", prompt: "What do you sell?", kind: "multi", options: o("Physical products", "Digital products", "Services", "Other") },
       { id: "selling.channels", prompt: "How do you usually sell?", kind: "multi", options: o("WhatsApp", "Instagram", "Physical shop", "Website", "Word of mouth") },
       { id: "selling.enquiries", prompt: "Have you handled customer enquiries?", kind: "single", options: yesNo },
+      { id: "selling.orders", prompt: "Have you managed payments or orders?", kind: "single", options: yesNo },
     ],
     notePrompt: "Optional: what do you sell? e.g. hair products, phone accessories, catering",
   },
   {
     id: "content",
+    group: "hobbies",
     label: "I create content",
     short: "Content creation",
     followUps: [
@@ -51,37 +66,42 @@ const baseActivities = [
   },
   {
     id: "design",
+    group: "hobbies",
     label: "I design graphics",
     short: "Graphic design",
     followUps: [
       { id: "design.tools", prompt: "What tools have you used?", kind: "multi", options: o("Canva", "Photoshop", "Illustrator", "Figma", "Other") },
       { id: "design.outputs", prompt: "What have you designed?", kind: "multi", options: o("Flyers and posters", "Logos and branding", "Social media graphics", "App or website screens", "Other") },
       { id: "design.forOthers", prompt: "Have you designed for other people or businesses?", kind: "single", options: yesNo },
+      { id: "design.samples", prompt: "Do you have samples of your work?", kind: "single", options: o("Yes, I can upload or link them", "Not yet") },
     ],
   },
   {
     id: "events",
+    group: "community",
     label: "I organise events",
     short: "Event organising",
     followUps: [
       { id: "events.types", prompt: "What type of events have you helped organise?", kind: "multi", options: o("Church events", "School events", "Community events", "Business events", "Other") },
-      { id: "events.responsibilities", prompt: "What responsibilities have you handled?", kind: "multi", options: o("Planning", "Budgeting", "Coordination", "Publicity", "Registration") },
+      { id: "events.responsibilities", prompt: "What responsibilities have you handled?", kind: "multi", options: o("Planning", "Budgeting", "Coordination", "Publicity", "Registration", "Logistics") },
       { id: "events.size", prompt: "How big was the largest event?", kind: "single", options: o("Under 50 people", "50 to 200 people", "Over 200 people") },
     ],
   },
   {
     id: "teaching",
+    group: "education",
     label: "I help or teach people",
     short: "Helping and teaching",
     followUps: [
       { id: "teaching.who", prompt: "Who have you helped?", kind: "multi", options: o("Children", "Students", "Friends or family", "Community members", "Other") },
-      { id: "teaching.how", prompt: "How do you usually help?", kind: "multi", options: o("Teaching", "Mentoring", "Giving advice", "Technical support") },
+      { id: "teaching.ways", prompt: "How do you usually help?", kind: "multi", options: o("Teaching", "Mentoring", "Giving advice", "Technical support") },
       { id: "teaching.duration", prompt: "For how long?", kind: "single", options: o("Once or twice", "A few months", "Over a year") },
     ],
     notePrompt: "Optional: what do you teach or help with? e.g. maths, coding, exam prep",
   },
   {
     id: "software",
+    group: "hobbies",
     label: "I build websites or software",
     short: "Building software",
     followUps: [
@@ -93,6 +113,7 @@ const baseActivities = [
   },
   {
     id: "social",
+    group: "business",
     label: "I manage social media pages",
     short: "Social media management",
     followUps: [
@@ -103,6 +124,7 @@ const baseActivities = [
   },
   {
     id: "volunteer",
+    group: "community",
     label: "I volunteer in my community",
     short: "Volunteering",
     followUps: [
@@ -113,6 +135,7 @@ const baseActivities = [
   },
   {
     id: "data",
+    group: "work",
     label: "I work with data",
     short: "Working with data",
     followUps: [
@@ -123,6 +146,7 @@ const baseActivities = [
   },
   {
     id: "repair",
+    group: "work",
     label: "I repair or build things",
     short: "Repairing and building",
     followUps: [
@@ -131,7 +155,77 @@ const baseActivities = [
     ],
   },
   {
+    id: "lead",
+    group: "community",
+    label: "I lead or coordinate groups",
+    short: "Leading groups",
+    followUps: [
+      { id: "lead.groups", prompt: "What groups have you led or coordinated?", kind: "multi", options: o("Class or study group", "Church or youth group", "Club or society", "Team at work", "Community or estate group", "Other") },
+      { id: "lead.tasks", prompt: "What did you do?", kind: "multi", options: o("Shared out tasks", "Ran meetings", "Kept people informed", "Settled disagreements", "Tracked progress") },
+      { id: "lead.size", prompt: "How many people?", kind: "single", options: o("Under 10", "10 to 50", "Over 50") },
+    ],
+  },
+  {
+    id: "problems",
+    group: "work",
+    label: "I solve practical problems",
+    short: "Solving problems",
+    followUps: [
+      { id: "problems.kind", prompt: "What kind of problems?", kind: "multi", options: o("Fixing things that broke", "Making a process faster or cheaper", "Helping people sort out issues", "Finding information others couldn't", "Other") },
+      { id: "problems.where", prompt: "Where?", kind: "multi", options: o("At home or for family", "At school", "At work", "In my business", "In my community") },
+      { id: "problems.tech", prompt: "Have you used technology to improve how something is done?", kind: "single", options: yesNo },
+    ],
+  },
+  {
+    id: "studying",
+    group: "education",
+    label: "I study or take courses",
+    short: "Studying",
+    followUps: [
+      { id: "studying.where", prompt: "Where do you learn?", kind: "multi", options: o("Secondary school", "University or polytechnic", "Vocational or trade training", "Online courses", "Apprenticeship", "Teaching myself") },
+      { id: "studying.work", prompt: "What have you done as part of it?", kind: "multi", options: o("Group projects", "Presentations", "Research or a final-year project", "Practicals or lab work", "Industrial training (SIWES) or placement", "Exams only") },
+      { id: "studying.roles", prompt: "Have you taken on any roles?", kind: "multi", options: o("Class representative", "Course or study-group lead", "Student society or union", "Tutoring other students", "None") },
+    ],
+    notePrompt: "Optional: what did you study, and a project or assignment you're proud of",
+  },
+  {
+    id: "casual",
+    group: "work",
+    label: "I do casual or informal work",
+    short: "Casual and informal work",
+    followUps: [
+      { id: "casual.kind", prompt: "What kind of work?", kind: "multi", options: o("Shop or market help", "Delivery or errands", "Cleaning or household help", "Farming", "Childcare", "Helping in a family business", "Other") },
+      { id: "casual.paid", prompt: "Were you paid?", kind: "single", options: o("Yes", "Sometimes", "No, I helped for free") },
+      { id: "casual.duties", prompt: "What were you trusted with?", kind: "multi", options: o("Handling money", "Serving customers", "Keeping stock or records", "Opening or closing up", "Training someone new") },
+    ],
+    notePrompt: "Optional: where you worked and what a normal day looked like",
+  },
+  {
+    id: "business",
+    group: "business",
+    label: "I run a side business",
+    short: "Running a side business",
+    followUps: [
+      { id: "business.kind", prompt: "What kind of business?", kind: "multi", options: o("Food or catering", "Fashion, hair or beauty", "Phones, gadgets or repairs", "Printing or design", "Tutoring or lessons", "Other") },
+      { id: "business.ran", prompt: "What have you handled yourself?", kind: "multi", options: o("Buying stock or supplies", "Setting prices", "Marketing and finding customers", "Keeping accounts", "Hiring or managing helpers", "Delivery") },
+      { id: "business.duration", prompt: "How long has it been running?", kind: "single", options: o("Under 6 months", "6 months to 2 years", "Over 2 years") },
+    ],
+    notePrompt: "Optional: what you sell or offer, and roughly how many customers you've served",
+  },
+  {
+    id: "hobby",
+    group: "hobbies",
+    label: "I have a hobby I'm serious about",
+    short: "Hobbies",
+    followUps: [
+      { id: "hobby.kind", prompt: "What kind of hobby?", kind: "multi", options: o("Music", "Sport or fitness", "Writing or poetry", "Drawing, painting or crafts", "Cooking or baking", "Gaming", "Photography", "Other") },
+      { id: "hobby.level", prompt: "How far have you taken it?", kind: "multi", options: o("I practise regularly", "I've performed, competed or exhibited", "I teach or coach others", "I've earned money from it", "I share it online") },
+    ],
+    notePrompt: "Optional: what you do, and something you've achieved with it",
+  },
+  {
     id: "other",
+    group: "other",
     label: "Other activities",
     short: "Other activities",
     followUps: [],

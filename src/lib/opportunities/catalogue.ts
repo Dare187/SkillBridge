@@ -6,15 +6,34 @@ import type { careerInterestAreas } from "@/lib/experience/sections";
  * Replace with real, checked listings (or a partner feed) before launch.
  */
 
-export const opportunityTypes = ["job", "internship", "training", "mentor", "community"] as const;
+export const opportunityTypes = ["internship", "job", "graduate", "scholarship", "mentor", "training", "volunteer", "project", "church", "organisation", "community"] as const;
 export type OpportunityType = (typeof opportunityTypes)[number];
 export const typeInfo: Record<OpportunityType, { label: string; plural: string }> = {
-  job: { label: "Job", plural: "Jobs" },
   internship: { label: "Internship", plural: "Internships" },
+  job: { label: "Entry-level job", plural: "Entry-level jobs" },
+  graduate: { label: "Graduate programme", plural: "Graduate programmes" },
+  scholarship: { label: "Scholarship", plural: "Scholarships" },
+  mentor: { label: "Mentorship", plural: "Mentorship" },
   training: { label: "Training", plural: "Training" },
-  mentor: { label: "Mentor", plural: "Mentors" },
-  community: { label: "Community", plural: "Communities" },
+  volunteer: { label: "Volunteering", plural: "Volunteering" },
+  project: { label: "Community project", plural: "Community projects" },
+  church: { label: "Church-based", plural: "Church-based" },
+  organisation: { label: "Organisational", plural: "Organisational" },
+  community: { label: "Community network", plural: "Community networks" },
 };
+
+/** The filter groups people see. Volunteering, church, community and organisational roles share one group. */
+export const opportunityGroups = [
+  { id: "internship", label: "Internships", types: ["internship"] },
+  { id: "job", label: "Jobs", types: ["job"] },
+  { id: "graduate", label: "Graduate programmes", types: ["graduate"] },
+  { id: "scholarship", label: "Scholarships", types: ["scholarship"] },
+  { id: "training", label: "Training", types: ["training"] },
+  { id: "mentor", label: "Mentors", types: ["mentor"] },
+  { id: "community", label: "Volunteering and community", types: ["volunteer", "project", "church", "organisation", "community"] },
+] as const satisfies ReadonlyArray<{ id: string; label: string; types: readonly OpportunityType[] }>;
+export type OpportunityGroup = (typeof opportunityGroups)[number]["id"];
+export const groupOf = (t: OpportunityType): OpportunityGroup => opportunityGroups.find((g) => (g.types as readonly string[]).includes(t))!.id;
 
 /** Youngest age group a listing is open to. */
 export type MinAge = "any" | "16+" | "18+";
@@ -33,11 +52,33 @@ export type Opportunity = {
   minAge: MinAge;
   commitment: string;
   summary: string;
+  /** ISO date, when the listing has one. */
+  deadline?: string | null;
+  /** Where to apply. Always null for sample listings: we never invent application links. A real feed fills this. */
+  applyUrl?: string | null;
+  /** Which provider the listing came from, and whether it is sample data. Set when listings are loaded. */
+  source?: { provider: string; sample: boolean };
 };
 
 export const SAMPLE_NOTICE = "Sample listing for the demo. This organisation is made up and there's nothing to apply to yet.";
 
 export const catalogue: Opportunity[] = [
+  // Church, volunteering, community projects and organisations (sample)
+  { id: "s-church-media", type: "church", title: "Media and publicity team volunteer", org: "Example Parish Youth Fellowship", location: "Lagos", format: "In person", areas: ["Marketing and communications", "Design and creative media", "Community and social impact"], skills: ["graphic design", "social media", "content creation", "communication", "photography"], minAge: "any", commitment: "Sundays and one evening a week", summary: "Design flyers, run the fellowship's social pages and help publicise events.", deadline: null },
+  { id: "s-church-events", type: "church", title: "Events and welfare committee member", org: "Example Congregation Outreach", location: "Ibadan", format: "In person", areas: ["Community and social impact", "Customer support and operations"], skills: ["event planning", "organisation", "leadership", "community service", "coordination"], minAge: "16+", commitment: "About 4 hours a week", summary: "Help plan programmes, coordinate volunteers and keep records for the congregation's outreach events." },
+  { id: "s-ngo-volunteer", type: "volunteer", title: "Programme volunteer: youth skills week", org: "Sample Community Development Initiative", location: "Abuja", format: "Hybrid", areas: ["Community and social impact", "Education and training"], skills: ["event planning", "teaching", "communication", "customer service", "community service"], minAge: "16+", commitment: "One week, full days", summary: "Register participants, support trainers and collect feedback during a youth skills week.", deadline: "2027-02-28" },
+  { id: "s-market-project", type: "project", title: "Help market traders get online", org: "Example Estate Residents Association", location: "Lagos", format: "In person", areas: ["Marketing and communications", "Sales and business development", "Entrepreneurship"], skills: ["social media", "sales", "customer relationship", "graphic design", "digital skills"], minAge: "18+", commitment: "4 Saturdays", summary: "A volunteer project: set up WhatsApp Business catalogues and simple flyers for five local traders." },
+  { id: "s-grad-programme", type: "graduate", title: "Graduate trainee programme: sales and marketing", org: "Example Consumer Goods Ltd", location: "Lagos", format: "In person", areas: ["Sales and business development", "Marketing and communications"], skills: ["sales", "communication", "customer relationship", "marketing", "problem solving"], minAge: "18+", commitment: "12 months, full-time", summary: "A rotation through field sales, trade marketing and customer service for new graduates of any discipline.", deadline: "2027-03-15" },
+  { id: "s-digital-marketing-intern", type: "internship", title: "Digital marketing intern", org: "Example Growth Agency", location: "Lagos", format: "Hybrid", areas: ["Marketing and communications"], skills: ["social media", "content creation", "graphic design", "marketing", "digital skills"], minAge: "18+", commitment: "3 months, full-time", summary: "Plan campaigns, design posts and report on results for small business clients, with a mentor.", deadline: "2027-01-31" },
+  { id: "s-bizdev-associate", type: "job", title: "Business development associate (entry level)", org: "Sample Devices and Accessories Co.", location: "Lagos", format: "In person", areas: ["Sales and business development"], skills: ["sales", "customer relationship", "communication", "customer service"], minAge: "18+", commitment: "Full-time", summary: "Find new retail partners for phone accessories, follow up leads and keep customer records." },
+  { id: "s-youth-council", type: "organisation", title: "Youth advisory board member", org: "Example State Youth Council", location: "Abuja", format: "Hybrid", areas: ["Community and social impact", "Education and training"], skills: ["leadership", "public speaking", "communication", "community organising"], minAge: "16+", commitment: "One meeting a month", summary: "Share young people's views on local programmes and help plan one youth event a year." },
+  // Graduate programmes (sample)
+  { id: "s-grad-tech", type: "graduate", title: "Graduate programme: technology and operations", org: "Example Bank Plc", location: "Lagos", format: "Hybrid", areas: ["Technology and software", "Data and analysis", "Customer support and operations"], skills: ["problem solving", "data analysis", "spreadsheets", "digital skills", "communication"], minAge: "18+", commitment: "18 months, full-time", summary: "Rotate through IT support, data and operations teams, with training and a mentor throughout.", deadline: "2027-04-30" },
+  { id: "s-grad-teaching", type: "graduate", title: "Graduate teaching fellowship", org: "Sample Education Fellowship", location: "Nationwide", format: "In person", areas: ["Education and training", "Community and social impact"], skills: ["teaching", "lesson planning", "communication", "leadership"], minAge: "18+", commitment: "2 years, full-time", summary: "Teach in a partner school for two years, with weekly coaching and a teaching certificate at the end.", deadline: "2027-03-31" },
+  // Scholarships (sample)
+  { id: "s-stem-scholarship", type: "scholarship", title: "STEM scholarship for secondary students", org: "Example Education Trust", location: "Nationwide", format: "Remote", areas: ["Technology and software", "Data and analysis", "Education and training"], skills: ["problem solving", "coding", "digital skills", "computer skills"], minAge: "any", commitment: "Apply once a year", summary: "Covers school fees and a laptop for students who show interest in science, maths or technology.", deadline: "2027-05-31" },
+  { id: "s-creative-scholarship", type: "scholarship", title: "Creative skills scholarship", org: "Sample Arts Foundation", location: "Online", format: "Remote", areas: ["Design and creative media", "Marketing and communications"], skills: ["graphic design", "photography", "video editing", "content creation", "portfolio"], minAge: "16+", commitment: "A 6-month funded course", summary: "Pays for a design or media course and gives you a mentor to build your portfolio.", deadline: "2027-02-15" },
+  { id: "s-enterprise-scholarship", type: "scholarship", title: "Young entrepreneurs training scholarship", org: "Example Enterprise Centre", location: "Online", format: "Remote", areas: ["Entrepreneurship", "Sales and business development", "Finance and accounting"], skills: ["business planning", "budgeting", "sales", "bookkeeping", "financial literacy"], minAge: "18+", commitment: "A 3-month funded programme", summary: "Covers the cost of a business course, with coaching to turn a small idea into a working business." },
   // Technology and software
   { id: "s-junior-web-dev", type: "job", title: "Junior web developer", org: "Example Digital Studio", location: "Lagos", format: "Hybrid", areas: ["Technology and software"], skills: ["web development", "javascript", "typescript", "html", "problem solving"], minAge: "18+", commitment: "Full-time", summary: "Build and fix pages for small business websites, with a senior developer reviewing your work." },
   { id: "s-code-club", type: "community", title: "Weekend code club", org: "Sample Youth Tech Hub", location: "Ibadan", format: "In person", areas: ["Technology and software"], skills: ["coding", "programming", "web development", "digital skills"], minAge: "any", commitment: "Saturdays, 2 hours", summary: "A friendly club where beginners learn to code together and build small projects." },

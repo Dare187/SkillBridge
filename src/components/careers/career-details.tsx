@@ -14,13 +14,16 @@ export function SuitabilityScore({ path, className }: { path: CareerPath; classN
     <div className={cn("rounded-[var(--radius-control)] border border-line bg-ivory p-4", className)}>
       <div className="flex items-baseline justify-between gap-3">
         <p className="flex items-center gap-2 text-sm font-semibold text-espresso">
-          <Gauge className="size-4 text-terracotta-700" aria-hidden /> Suitability score
+          <Gauge className="size-4 text-terracotta-700" aria-hidden /> Indicative fit estimate
         </p>
         <p data-testid="suitability" className="font-display text-4xl text-espresso">
           {s.total}
           <span className="text-lg text-muted">/100</span>
         </p>
       </div>
+      <p className="mt-1 text-xs leading-relaxed text-muted">An indicative estimate, not a scientific measurement, a chance of success or a promise of a job.</p>
+      <details className="mt-3 text-xs" data-testid="fit-breakdown">
+      <summary className="cursor-pointer font-semibold text-terracotta-700">See the six parts behind it</summary>
       <ul className="mt-3 space-y-2">
         {suitabilityParts.map((part) => {
           const p = s.parts.find((x) => x.key === part.key);
@@ -41,7 +44,14 @@ export function SuitabilityScore({ path, className }: { path: CareerPath; classN
           );
         })}
       </ul>
-      <p className="mt-3 text-xs leading-relaxed text-muted">An indicative recommendation score, not a chance of success or a promise of a job.</p>
+        <p className="mt-3 leading-relaxed text-muted">
+          <span className="font-semibold text-espresso">How it&rsquo;s worked out: </span>
+          Each part is scored 1 to 5, weighted as shown, added up and rounded to the nearest 5. Transferable skills,
+          experience and interests are calculated by rules from your own evidence. Work-style fit, education and
+          demand are estimated by the AI (or by simple rules in demo mode), and use a middle score when there isn&rsquo;t
+          enough information.
+        </p>
+      </details>
     </div>
   );
 }

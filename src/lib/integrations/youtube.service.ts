@@ -28,7 +28,7 @@ async function check(res: Response, what: string): Promise<Response> {
     const body = (await res.clone().json().catch(() => null)) as { error?: { errors?: Array<{ reason?: string }> } } | null;
     const reason = body?.error?.errors?.[0]?.reason ?? "";
     if (/quota|rateLimit/i.test(reason) || res.status === 429) throw new IntegrationError("rate_limited", `${what}: ${reason || res.status}`);
-    if (/insufficientPermissions|forbidden/i.test(reason)) throw new IntegrationError("denied", `${what}: ${reason}`);
+    if (/insufficientPermissions|forbidden/i.test(reason)) throw new IntegrationError("missing_permission", `${what}: ${reason}`);
   }
   if (res.status >= 500) throw new IntegrationError("unavailable", `${what}: ${res.status}`);
   throw new IntegrationError("failed", `${what}: ${res.status}`);
@@ -48,7 +48,8 @@ async function tokenRequest(params: Record<string, string>, previousRefresh?: st
   }
   const scopes = typeof body.scope === "string" ? body.scope.split(" ") : [];
   // The person can untick the permission on Google's screen; treat that as denied.
-  if (!scopes.includes(YOUTUBE_SCOPE)) throw new IntegrationError("denied", "youtube.readonly not granted");
+  // Google lets people untick a requested permission; without it we can't read the channel.
+  if (!scopes.includes(YOUTUBE_SCOPE)) throw new IntegrationError("missing_permission", "youtube.readonly not granted");
   const expiresIn = Number(body.expires_in);
   return {
     accessToken: body.access_token,
