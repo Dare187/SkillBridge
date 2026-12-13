@@ -124,7 +124,7 @@ export function ProjectsView() {
   const demoBanner =
     data.mode === "demo" ? (
       <Notice tone="gold" className="mb-6">
-        <strong className="font-semibold">Demo projects.</strong> These come from simple rules until the AI is connected.
+        <strong className="font-semibold">Sample projects</strong> from simple rules.
       </Notice>
     ) : null;
 

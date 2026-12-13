@@ -95,7 +95,7 @@ export function SkillsView() {
   const demoBanner =
     data.mode === "demo" ? (
       <Notice tone="gold" className="mb-8">
-        <strong className="font-semibold">Demo mode.</strong> Live AI isn&rsquo;t switched on, so these results use simple keyword matching.
+        <strong className="font-semibold">Sample results</strong> from simple rules.
       </Notice>
     ) : null;
 

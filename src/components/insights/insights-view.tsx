@@ -92,8 +92,7 @@ export function InsightsView() {
   const demoBanner =
     data.mode === "demo" ? (
       <Notice tone="gold" className="mb-8">
-        <strong className="font-semibold">Demo profile.</strong> The AI isn&rsquo;t connected yet, so this comes from
-        simple rules. Once the AI key is added, you&rsquo;ll get a more personal result.
+        <strong className="font-semibold">Sample profile</strong> from simple rules.
       </Notice>
     ) : null;
 
