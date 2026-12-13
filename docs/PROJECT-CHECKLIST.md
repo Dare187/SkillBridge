@@ -126,6 +126,20 @@ Live AI was checked only with a simulated AI client in automated tests, because 
 - [x] AI errors and unavailable services: refusals, cut-off answers, timeouts, busy or unreachable service and a bad key all show a friendly message, and nothing is saved
 - [x] API keys and AI calls stay on the server (the AI client is server-only, and no client component imports it)
 
-## 10–12
+## 10. Integrations
+
+There are no real GitHub or Google app credentials in this environment. The connections were verified with local stand-ins for GitHub and Google: in automated route tests, and in a full browser journey on desktop and mobile. A test with real accounts still needs the credentials in `docs/INTEGRATIONS.md`.
+
+- [x] GitHub connection (stand-in): official sign-in page, no scopes, PKCE; connected only after approval; repositories read for skill discovery; revoked access asks to reconnect; reconnecting works
+- [x] YouTube connection (stand-in): read-only permission only; an unticked permission connects nothing and says why; an expired token that can't be refreshed asks to reconnect
+- [x] Public-link alternatives for LinkedIn, Instagram, TikTok, Facebook and Behance, labelled "public link, not checked by SkillBridge" (links are saved, never opened or read)
+- [x] Platforms needing approval or without access are explained one by one, with a link to add instead; a platform without server keys says "Not switched on" (not "Coming soon")
+- [x] Users can disconnect accounts (Connect step; the profile links there), with a confirmation
+- [x] Disconnecting deletes the tokens, imported data and pending sign-in attempts, removes the account's evidence from saved skills, and replaces the text written from it; a skill left without concrete evidence is no longer "demonstrated"
+- [x] Never requests passwords: no password field anywhere, sign-in happens on the platform's own page, and links with credentials are rejected
+- [x] Connections are skippable ("Skip for now"), and turned off on the fictional demo profile
+- [x] Followers, likes, views and stars are never requested or used
+
+## 11–12
 
 Not started. See the full list in the project brief.

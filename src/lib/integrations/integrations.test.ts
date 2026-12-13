@@ -114,9 +114,9 @@ describe("YouTube service", () => {
     expect(url.searchParams.get("code_challenge")).toBe("c");
   });
 
-  it("treats an unticked permission as denied", async () => {
+  it("reports an unticked permission as a missing permission", async () => {
     stubFetch(() => json({ access_token: "a", expires_in: 3600, scope: "openid" }));
-    await expect(youtube.exchangeCode({ code: "x", redirectUri: "r", codeVerifier: "v" })).rejects.toMatchObject({ code: "denied" });
+    await expect(youtube.exchangeCode({ code: "x", redirectUri: "r", codeVerifier: "v" })).rejects.toMatchObject({ code: "missing_permission" });
   });
 
   it("keeps the refresh token when refreshing", async () => {

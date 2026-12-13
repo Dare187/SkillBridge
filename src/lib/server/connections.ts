@@ -128,7 +128,7 @@ async function markProblem(row: ConnectionRow, error: unknown) {
   const ie = error instanceof IntegrationError ? error : new IntegrationError("failed", String(error));
   await (await getDb())
     .update(schema.connections)
-    .set({ status: ie.code === "revoked" || ie.code === "denied" ? "needs_reconnect" : "error", lastError: ie.userMessage, updatedAt: now() })
+    .set({ status: ie.code === "revoked" || ie.code === "denied" || ie.code === "missing_permission" ? "needs_reconnect" : "error", lastError: ie.userMessage, updatedAt: now() })
     .where(eq(schema.connections.id, row.id));
 }
 
@@ -166,7 +166,10 @@ export async function importConnection(profileId: string, platform: PlatformId):
  */
 export async function disconnect(profileId: string, platform: PlatformId): Promise<{ revoked: boolean }> {
   const row = await getRow(profileId, platform);
-  if (!row) return { revoked: true };
+  if (!row) {
+    await (await getDb()).delete(schema.oauthStates).where(and(eq(schema.oauthStates.profileId, profileId), eq(schema.oauthStates.platform, platform)));
+    return { revoked: true };
+  }
   let revoked = false;
   const integration = integrations[platform];
   if (integration && row.accessTokenEnc) {
@@ -178,32 +181,74 @@ export async function disconnect(profileId: string, platform: PlatformId): Promi
     }
   }
   await (await getDb()).delete(schema.connections).where(eq(schema.connections.id, row.id));
+  await (await getDb()).delete(schema.oauthStates).where(and(eq(schema.oauthStates.profileId, profileId), eq(schema.oauthStates.platform, platform)));
   // Imported details also live on as evidence quotes in saved analyses: remove those too.
   await stripAccountEvidence(profileId, platform);
   return { revoked };
 }
 
+type StoredSkill = {
+  type: string;
+  level?: string;
+  confidence?: string;
+  confidenceScore?: number;
+  explanation: string;
+  nextStep?: string | null;
+  transferableTo?: string | null;
+  evidence: Array<{ sourceId: string; kind: string; label: string }>;
+};
+/** Evidence kinds that show actual work once a connected account's items are gone (see lib/skills/sources). */
+const CONCRETE = new Set(["entry", "document", "image"]);
+
 /**
- * Remove evidence that came from a platform from every saved skills analysis, and drop skills left
- * with no evidence. Used on disconnect, and for platforms whose data may only be kept for a while.
+ * Remove everything that came from a platform from every saved skills analysis: its evidence quotes, and
+ * any text the AI wrote while reading it (a skill's explanation, next step and where it transfers, and the
+ * summary), which is replaced with neutral wording. A skill left without concrete evidence is no longer
+ * "demonstrated", and skills left with no evidence are dropped. Used on disconnect, and for platforms whose
+ * data may only be kept for a while.
  */
 export async function stripAccountEvidence(profileId: string, platform: PlatformId, onlyBefore?: string) {
   const prefix = `account:${platform}:`;
-  const rows = await (await getDb())
+  const db = await getDb();
+  const rows = await db
     .select()
     .from(schema.analyses)
     .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, "skills")));
   for (const row of rows) {
     if (onlyBefore && row.createdAt >= onlyBefore) continue;
-    const data = row.data as { analysis?: { skills?: Array<{ evidence: Array<{ sourceId: string }> }> } };
+    const data = row.data as { analysis?: { summary?: string; skills?: StoredSkill[] } };
     const skills = data.analysis?.skills;
     if (!skills?.some((s) => s.evidence.some((e) => e.sourceId.startsWith(prefix)))) continue;
     const kept = skills
-      .map((s) => ({ ...s, evidence: s.evidence.filter((e) => !e.sourceId.startsWith(prefix)) }))
+      .map((s): StoredSkill => {
+        if (!s.evidence.some((e) => e.sourceId.startsWith(prefix))) return s;
+        const evidence = s.evidence.filter((e) => !e.sourceId.startsWith(prefix));
+        if (!evidence.length) return { ...s, evidence };
+        const demonstrated = s.type === "demonstrated" && evidence.some((e) => CONCRETE.has(e.kind));
+        return {
+          ...s,
+          evidence,
+          explanation: `Based on what you told us in "${evidence[0].label}".`,
+          nextStep: null,
+          transferableTo: null,
+          ...(s.type === "demonstrated" && !demonstrated
+            ? {
+                type: "self-reported",
+                level: s.level === "advanced" ? "intermediate" : s.level,
+                confidence: s.confidence === "high" ? "medium" : s.confidence,
+                confidenceScore: Math.min(s.confidenceScore ?? 55, 55),
+              }
+            : {}),
+        };
+      })
       .filter((s) => s.evidence.length > 0);
     // An analysis with nothing left is deleted; the person can simply run it again.
-    if (kept.length === 0) await (await getDb()).delete(schema.analyses).where(eq(schema.analyses.id, row.id));
-    else await (await getDb()).update(schema.analyses).set({ data: { ...data, analysis: { ...data.analysis, skills: kept } } }).where(eq(schema.analyses.id, row.id));
+    if (kept.length === 0) await db.delete(schema.analyses).where(eq(schema.analyses.id, row.id));
+    else
+      await db
+        .update(schema.analyses)
+        .set({ data: { ...data, analysis: { ...data.analysis, summary: "Here are the skills we found in what you told us.", skills: kept } } })
+        .where(eq(schema.analyses.id, row.id));
   }
 }
 
