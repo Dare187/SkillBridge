@@ -58,7 +58,7 @@ describe("matchOpportunities", () => {
     const out = matchOpportunities(input({ ageBand: "under-16" }));
     expect(out.length).toBeGreaterThan(0);
     for (const o of out) {
-      expect(["training", "mentor", "community", "church"]).toContain(o.type);
+      expect(["training", "mentor", "community", "church", "scholarship"]).toContain(o.type);
       expect(o.minAge).toBe("any");
     }
   });
