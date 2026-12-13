@@ -63,8 +63,10 @@ export function RoadmapView() {
   }, []);
 
   useEffect(() => {
+    // Arriving from "Choose this career" (/roadmap?path=<id>) opens that career, ready to plan.
+    const chosen = new URLSearchParams(window.location.search).get("path") ?? undefined;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data load
-    void load();
+    void load(chosen);
   }, [load]);
 
   useEffect(() => {

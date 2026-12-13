@@ -99,7 +99,10 @@ export function buildDemoCareers(input: CareersInput): ModelCareers {
 
   const scored = roles
     .map((role) => {
-      const matched = role.needs.flatMap((n) => shown.filter((s) => s.category === n.category).slice(0, 1).map((s) => ({ n, s })));
+      // One need per skill: two needs in the same category mustn't count the same skill twice.
+      const matched = role.needs
+        .flatMap((n) => shown.filter((s) => s.category === n.category).slice(0, 1).map((s) => ({ n, s })))
+        .filter((m, i, all) => all.findIndex((x) => x.s.id === m.s.id) === i);
       // Missing requirements, plus one skill that would take them further in the role.
       const gaps = [...role.needs.filter((n) => !matched.some((m) => m.n === n)), { ...role.grow, category: "", importance: "helpful" as const, type: "industry-knowledge" as const }];
       const styleMatch = role.styles.filter((k) => leading.has(k));
@@ -123,7 +126,7 @@ export function buildDemoCareers(input: CareersInput): ModelCareers {
       title: role.title,
       area: role.area,
       summary: role.summary,
-      whyFit: `You already have ${listOf(matched.map((m) => `${m.s.name.toLowerCase()} (${m.s.type})`))}, which this work uses every day.`,
+      whyFit: `You already have ${listOf(matched.map((m) => m.s.name.toLowerCase()))}, which this work uses every day.`,
       styleFit: styleMatch.length
         ? `This often suits people with your preference for ${styleMatch.map((k) => dimensions[k].label.toLowerCase()).join(" and ")}.`
         : "People with many different working styles do well here, so you can shape the role around how you like to work.",
