@@ -42,6 +42,8 @@ export function DiscoverFlow() {
   // "interests" was the old name of the education and interests screen.
   const alias = rawStep === "interests" ? "background" : rawStep;
   const requested: StepId = stepIds.includes(alias as StepId) ? (alias as StepId) : "basics";
+  // Opened from My Profile to change one thing: save and go straight back there.
+  const fromProfile = params.get("from") === "profile";
 
   const [profile, setProfile] = useState<ProfileView | null>(null);
   const [answers, setAnswers] = useState<ActivityAnswers | null>(null);
@@ -102,12 +104,14 @@ export function DiscoverFlow() {
     setAnswers(next);
   };
 
-  function href(target: StepId, i = 0) {
-    return target === "details" ? `/experience?step=details&i=${i}` : `/experience?step=${target}`;
+  function href(target: StepId | "profile", i = 0) {
+    if (target === "profile") return "/profile";
+    const keep = fromProfile ? "&from=profile" : "";
+    return target === "details" ? `/experience?step=details&i=${i}${keep}` : `/experience?step=${target}${keep}`;
   }
 
   /** Save what this step changed, then move. Answers are kept when going back. */
-  async function go(target: StepId, i = 0) {
+  async function go(target: StepId | "profile", i = 0) {
     setSaving(true);
     setError(null);
     try {
@@ -169,6 +173,14 @@ export function DiscoverFlow() {
   } else {
     back = () => go("connect");
   }
+  if (fromProfile && (step === "basics" || step === "background" || step === "activities")) {
+    next = {
+      label: "Save and back to profile",
+      onClick: () => go("profile"),
+      disabled: step === "basics" ? !basics.ageBand : step === "activities" ? selected.length + ownEntries(answers) === 0 : false,
+    };
+    back = null;
+  }
 
   return (
     <div>
@@ -187,8 +199,8 @@ export function DiscoverFlow() {
           <ConnectStep
             about={profile.about}
             onAboutChange={(about) => setProfile({ ...profile, about })}
-            onSkip={() => go("ready")}
-            onContinue={() => go("ready")}
+            onSkip={() => go(fromProfile ? "profile" : "ready")}
+            onContinue={() => go(fromProfile ? "profile" : "ready")}
             busy={saving}
           />
         ) : (

@@ -388,10 +388,12 @@ function ReviewStep({
   );
 }
 
-/** Where the story pages return to: the "Discover" step when opened from there, otherwise the activities. */
+/** Where the story pages return to: My Profile or the "Discover" step when opened from there, otherwise the activities. */
 function returnTo() {
-  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("back") === "ready" ? "/experience?step=ready" : "/experience?step=activities";
+  const back = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("back") : null;
+  return back === "profile" ? "/profile" : back === "ready" ? "/experience?step=ready" : "/experience?step=activities";
 }
 function backLabel() {
-  return returnTo().endsWith("ready") ? "Back to discovery" : "Back to activities";
+  const to = returnTo();
+  return to === "/profile" ? "Back to profile" : to.endsWith("ready") ? "Back to discovery" : "Back to activities";
 }
