@@ -62,6 +62,21 @@ Ticked items have been checked or completed. Each major section gets its own pul
 - Fixed: finishing a phase no longer jumps the page to the next phase mid-click
 - Fixed: "Make the other roadmaps" button overflowed on phones
 
-## 6–12
+## 6. Proof of Work
+
+- [x] Recommend practical projects for the chosen career (made automatically when you arrive from the roadmap)
+- [x] Explain what each project shows ("Shows you can use … and that you're building …", from checked skills only)
+- [x] Step-by-step instructions (tick-off steps once started)
+- [x] Expected deliverables ("What you'll finish")
+- [x] Start and track projects (Start project, steps saved across refreshes and sessions)
+- [x] Submit write-ups, links and files as proof (guardian consent still needed for under-18 links and files)
+- [x] Mark projects complete (still needs proof; starting or ticking steps never completes a project)
+- [x] Completed projects on My Profile ("Your proof of work", self-reported, never verified)
+- Career path from the URL is checked against the person's own paths; unknown paths are refused
+- No duplicate project lists on refresh, revisit or double click
+- Switching career keeps finished projects on My Profile
+- Older saved proof loads unchanged, with an empty steps list
+
+## 7–12
 
 Not started. See the full list in the project brief.
