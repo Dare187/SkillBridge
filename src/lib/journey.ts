@@ -28,7 +28,7 @@ export const journeySteps = [
   {
     slug: "roadmap",
     title: "Follow a 90-day roadmap",
-    summary: "Learn for 30 days, build for 30 days, then get opportunity-ready.",
+    summary: "Learn for 30 days, build for 30 days, then get ready for opportunities.",
   },
   {
     slug: "proof-of-work",

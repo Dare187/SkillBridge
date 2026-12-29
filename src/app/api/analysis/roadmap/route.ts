@@ -24,7 +24,8 @@ export async function GET(request: Request) {
     progress: roadmapProgress(row, result),
     paths,
     roadmaps: roadmapSummaries(row, listed),
-    stale: !!result && (!careers || result.careersCreatedAt !== careers.createdAt),
+    stale: !!result && (!!result.withdrawn || !careers || result.careersCreatedAt !== careers.createdAt),
+    withdrawn: result?.withdrawn ?? null,
     mode: aiMode(),
   });
 }

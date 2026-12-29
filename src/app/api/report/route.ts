@@ -51,7 +51,8 @@ export async function GET() {
     skills,
     insights,
     careers,
-    roadmaps,
+    // A roadmap built on a since-disconnected account isn't presented as a current plan.
+    roadmaps: roadmaps.filter((r) => !r.withdrawn),
     progress: progress.success ? progress.data : {},
     proofDone,
     savedOpportunities: savedIds(row).length,

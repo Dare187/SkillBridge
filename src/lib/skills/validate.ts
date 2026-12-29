@@ -1,4 +1,5 @@
 import { applicationInfo, confidenceBand, skillAnalysisSchema, skillId, type ApplicationLevel, type Confidence, type ModelSkillAnalysis, type SkillAnalysis, type SkillType } from "./schema";
+import { figureGuard, knownFigures } from "@/lib/ai/figures";
 import type { EvidenceSource } from "./sources";
 
 const normalise = (s: string) =>
@@ -60,6 +61,9 @@ export function confidenceScore(
  * - confidence is a 0–100 score from the evidence: self-reported tops out at 55 (medium), inferred at 30 (low),
  *   and high (70+) needs demonstrated work with more than one piece of evidence
  * - duplicates are merged by name
+ * - sentences with figures the person never gave (years, counts, percentages, money) are dropped from every
+ *   text field, so nothing invented is shown; forward-looking text (next steps, questions, skills to develop)
+ *   may set targets such as "2 hours a week", but any claim in it about the person must be grounded too
  * Returns null if nothing trustworthy remains.
  */
 export function validateSkillAnalysis(
@@ -68,13 +72,17 @@ export function validateSkillAnalysis(
 ): { analysis: SkillAnalysis; removedClaims: number } | null {
   const byId = new Map(sources.map((s) => [s.id, s]));
   let removed = 0;
+  const figures = figureGuard(knownFigures(...sources.map((s) => `${s.label} ${s.text}`)), (t) => ENGAGEMENT.test(t));
+  /** Text about the person, without sentences that use figures they never gave. */
+  const grounded = figures.about;
   const seen = new Set<string>();
   const skills: SkillAnalysis["skills"] = [];
 
   for (const skill of raw.skills) {
     const name = skill.name.trim().slice(0, 60);
     const id = skillId(name);
-    if (name.length < 2 || !id || seen.has(id)) {
+    // A skill name with an invented figure ("10 years of sales") is a claim we can't support.
+    if (name.length < 2 || !id || seen.has(id) || !figures.ok(name)) {
       removed++;
       continue;
     }
@@ -133,13 +141,15 @@ export function validateSkillAnalysis(
     if (level === "advanced" && new Set(evidence.map((e) => e.sourceId)).size < 2) level = "intermediate";
 
     seen.add(id);
-    const nextStep = skill.nextStep.trim();
+    const nextStep = figures.plan(skill.nextStep.trim());
+    const explanation = grounded(skill.explanation.trim());
+    const transferableTo = skill.transferable ? grounded(skill.transferableTo.trim()) : "";
     skills.push({
       id,
       name,
       category: skill.category,
       type,
-      explanation: skill.explanation.trim().slice(0, 500),
+      explanation: (explanation.length >= 10 ? explanation : `Based on what you told us in "${evidence[0].label}".`).slice(0, 500),
       confidence,
       level,
       application,
@@ -148,7 +158,7 @@ export function validateSkillAnalysis(
       nextStep: nextStep.length >= 5 ? nextStep.slice(0, 240) : null,
       hidden: skill.hidden,
       transferable: skill.transferable,
-      transferableTo: skill.transferable && skill.transferableTo.trim().length >= 3 ? skill.transferableTo.trim().slice(0, 200) : null,
+      transferableTo: skill.transferable && transferableTo.length >= 3 ? transferableTo.slice(0, 200) : null,
     });
   }
 
@@ -156,7 +166,7 @@ export function validateSkillAnalysis(
   skills.sort((a, b) => order[a.type] - order[b.type] || (b.confidenceScore ?? 0) - (a.confidenceScore ?? 0) || rank[b.confidence] - rank[a.confidence]);
 
   const moreInfoRequests = raw.moreInfoRequests
-    .map((q) => q.trim())
+    .map((q) => figures.plan(q.trim()))
     .filter((q) => q.length >= 5 && q.length <= 200)
     .slice(0, 3);
 
@@ -165,8 +175,8 @@ export function validateSkillAnalysis(
   const skillsToDevelop: SkillAnalysis["skillsToDevelop"] = [];
   for (const g of raw.skillsToDevelop) {
     const name = g.name.trim();
-    const reason = g.reason.trim();
-    if (name.length < 2 || name.length > 60 || reason.length < 10 || have.has(skillId(name)) || ENGAGEMENT.test(reason)) {
+    const reason = figures.plan(g.reason.trim());
+    if (name.length < 2 || name.length > 60 || reason.length < 10 || have.has(skillId(name)) || ENGAGEMENT.test(reason) || !figures.ok(name)) {
       removed++;
       continue;
     }
@@ -175,7 +185,7 @@ export function validateSkillAnalysis(
   }
 
   const careerApplications = raw.careerApplications
-    .map((c) => ({ title: c.title.trim(), explanation: c.explanation.trim() }))
+    .map((c) => ({ title: figures.plan(c.title.trim()), explanation: grounded(c.explanation.trim()) }))
     .filter((c) => {
       const ok = c.title.length >= 3 && c.title.length <= 80 && c.explanation.length >= 10 && !ENGAGEMENT.test(c.explanation);
       if (!ok) removed++;
@@ -184,12 +194,12 @@ export function validateSkillAnalysis(
     .map((c) => ({ ...c, explanation: c.explanation.slice(0, 300) }));
 
   const parsed = skillAnalysisSchema.safeParse({
-    summary: raw.summary.trim().slice(0, 800),
+    summary: (grounded(raw.summary.trim()) || "Here are the skills we found in what you told us.").slice(0, 800),
     skills: skills.slice(0, 15),
     moreInfoRequests,
     skillsToDevelop: skillsToDevelop.slice(0, 4),
     careerApplications: careerApplications.slice(0, 4),
   });
   if (!parsed.success) return null;
-  return { analysis: parsed.data, removedClaims: removed };
+  return { analysis: parsed.data, removedClaims: removed + figures.removed };
 }

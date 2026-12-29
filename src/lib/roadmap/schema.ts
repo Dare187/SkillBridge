@@ -13,7 +13,7 @@ export type PhaseId = (typeof phaseIds)[number];
 export const phaseInfo: Record<PhaseId, { label: string; days: string; weeks: [number, number] }> = {
   learn: { label: "Learn", days: "Days 1–30", weeks: [1, 4] },
   build: { label: "Build", days: "Days 31–60", weeks: [5, 8] },
-  ready: { label: "Get opportunity-ready", days: "Days 61–90", weeks: [9, 12] },
+  ready: { label: "Get Ready", days: "Days 61–90", weeks: [9, 12] },
 };
 
 export const taskKinds = ["learn", "practise", "build", "share", "apply"] as const;
@@ -110,6 +110,8 @@ export type StoredRoadmap = {
   careersCreatedAt: string;
   createdAt: string;
   removedClaims: number;
+  /** Set when a connected account this was built on was disconnected: out of date, with its details removed. */
+  withdrawn?: { platform: string; at: string };
 };
 
 /** Ticked tasks for one roadmap. */

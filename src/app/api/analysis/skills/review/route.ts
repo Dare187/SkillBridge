@@ -4,7 +4,7 @@ import { jsonError, readJson } from "@/lib/server/http";
 import { findProfile, updateProfile } from "@/lib/server/session";
 import { latestSkillAnalysis, skillReview } from "@/lib/server/skills-service";
 
-/** Record the person's decision on one discovered skill: confirm, edit, remove, or reset. */
+/** Record the person's decision on one discovered skill: confirm, edit, remove, reset, or add evidence. */
 export async function PUT(request: Request) {
   const { data, error } = await readJson(request, skillReviewActionSchema);
   if (error) return error;
@@ -31,6 +31,11 @@ export async function PUT(request: Request) {
   if (data.action === "reset") {
     // Reset undoes the person's decision (and deletes a skill they added themselves).
     delete review[data.skillId];
+  }
+  else if (data.action === "evidence") {
+    // Backing a skill up with your own example also keeps it in your profile.
+    const current = review[data.skillId];
+    review[data.skillId] = { ...current, status: current?.status === "removed" ? "confirmed" : (current?.status ?? "confirmed"), addedEvidence: data.texts.length ? data.texts : undefined };
   }
   else if (data.action === "edit") review[data.skillId] = { ...review[data.skillId], status: "confirmed", name: data.name, explanation: data.explanation };
   else if (data.action === "remove" && review[data.skillId]?.manual) delete review[data.skillId];

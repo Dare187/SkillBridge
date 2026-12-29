@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { aiMode, AiError } from "@/lib/ai/client";
 import { jsonError } from "@/lib/server/http";
+import { latestWithdrawal } from "@/lib/server/withdraw";
 import { insightsHash, insightsInput, latestInsights, runInsights } from "@/lib/server/insights-service";
 import { findProfile } from "@/lib/server/session";
 
@@ -13,6 +14,8 @@ export async function GET() {
   return NextResponse.json({
     result,
     stale: !!result && (!input || result.inputHash !== insightsHash(input)),
+    // Why there is no result: it was built on an account the person has since disconnected.
+    withdrawn: result ? null : await latestWithdrawal(row.id, "insights"),
     readiness,
     mode: aiMode(),
   });

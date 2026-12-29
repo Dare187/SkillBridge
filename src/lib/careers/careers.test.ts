@@ -181,3 +181,16 @@ describe("career engine fields", () => {
     }
   });
 });
+
+describe("demo careers", () => {
+  it("never counts the same skill twice in one path", () => {
+    const out = buildDemoCareers(input({ skills: [
+      { id: "customer-service", name: "Customer service", category: "Communication and interpersonal", type: "self-reported", confirmed: true, addedByYou: false, explanation: "You serve customers." },
+    ] }));
+    for (const p of out.paths) {
+      const ids = p.matchedSkills.map((m) => m.skillId);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(p.whyFit).not.toMatch(/customer service.*customer service/i);
+    }
+  });
+});
