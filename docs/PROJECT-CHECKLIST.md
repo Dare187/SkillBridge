@@ -141,13 +141,18 @@ There are no real GitHub or Google app credentials in this environment. The conn
 - [x] Connections are skippable ("Skip for now"), and turned off on the fictional demo profile
 - [x] Followers, likes, views and stars are never requested or used
 
-## Skill paths (after the hackathon)
+## Roadmaps by skill set (after the hackathon)
 
-- [x] Pick one skill and learn it step by step (`/learn`), separate from the 90-day roadmap
-- [x] Days depend on the skill and on the time the person has each day (30 minutes, 1 hour or 2 hours)
-- [x] Each step opens one exact lesson, from links kept in `src/lib/learn/catalogue.ts` (never written by AI)
+These replace the 90-day roadmap in section 5. The AI roadmap code (`src/lib/roadmap`, `roadmap-service.ts`) is still there but no page uses it.
+
+- [x] Choose a tech skill set: web development, social media management, Python programming or data analysis (`src/lib/learn/tracks.ts`)
+- [x] Each has its own standard number of days, worked out from its lessons at 1 hour a day. People can choose 30 minutes or 2 hours instead
+- [x] Skills run in order; each step opens one exact lesson (`src/lib/learn/catalogue.ts`, `catalogue-tech.ts`; links are never written by AI)
 - [x] The next step opens after a write-up and a correct quick question. Self-reported, never called verified
-- [ ] More skills; a regular check for broken links; AI feedback and questions
+- [x] "Choose this career" opens the matching skill set, or says there isn't one yet
+- [x] One skill can be learned on its own (`/learn`)
+- [ ] More skill sets; a regular check for broken links; AI feedback and questions
+- [ ] Later, with partners: vocational skills learned in person, where people upload certificates and work to show employers
 
 ## 11–12
 

@@ -27,8 +27,8 @@ export const journeySteps = [
   },
   {
     slug: "roadmap",
-    title: "Follow a 90-day roadmap",
-    summary: "Learn for 30 days, build for 30 days, then get ready for opportunities.",
+    title: "Follow your roadmap",
+    summary: "Pick a tech skill set, go straight to each lesson, and send in proof to open the next step.",
   },
   {
     slug: "proof-of-work",

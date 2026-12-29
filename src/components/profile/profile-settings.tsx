@@ -301,7 +301,7 @@ export function ProfileSettings() {
         {overview.interests.notes ? <p className="mt-3 whitespace-pre-line break-words text-sm text-espresso-700">{overview.interests.notes}</p> : null}
         <div className="mt-4 space-y-1 text-sm">
           <p>
-            <span className="text-muted">Chosen career: </span>
+            <span className="text-muted">Chosen skill set: </span>
             {overview.careers.chosen ?? <span className="text-muted">Not chosen yet</span>}
           </p>
           {overview.careers.paths.length ? (

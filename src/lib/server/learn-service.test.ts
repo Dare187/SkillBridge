@@ -6,7 +6,7 @@ vi.stubEnv("DATABASE_URL", "");
 const { getDb, schema } = await import("@/lib/db");
 const { eq } = await import("drizzle-orm");
 const { findSkillPath } = await import("@/lib/learn/catalogue");
-const { learnCards, learnPath, sendProof, startPath } = await import("./learn-service");
+const { chooseTrack, learnCards, learnPath, learnRoadmap, sendProof, startPath } = await import("./learn-service");
 const db = await getDb();
 
 const ID = "99999999-9999-4999-8999-999999999977";
@@ -44,11 +44,12 @@ describe("skill paths", () => {
   it("changes the daily time without losing progress", async () => {
     await startPath(await row(), path.id, 60);
     await sendProof(await row(), proof(0));
-    const before = (await learnPath(await row(), path.id))!.totalDays;
+    const last = (v: { plan: { days: { to: number } }[] }) => v.plan[v.plan.length - 1].days.to;
+    const before = last((await learnPath(await row(), path.id))!);
     await startPath(await row(), path.id, 30);
     const after = (await learnPath(await row(), path.id))!;
     expect(after.done).toBe(1);
-    expect(after.totalDays).toBeGreaterThan(before);
+    expect(last(after)).toBeGreaterThan(before);
   });
 
   it("a double click saves once, and completing every step finishes the path", async () => {
@@ -67,5 +68,40 @@ describe("skill paths", () => {
     await expect(sendProof(await row(), proof(0, { link: "https://example.com/work" }))).rejects.toMatchObject({ status: 403 });
     await sendProof(await row(), proof(0));
     await expect(startPath(await row(), "made-up", 60)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("roadmap", () => {
+  it("runs through the skills in order, with days that depend on the skill set and daily time", async () => {
+    await chooseTrack(await row(), "social-media-management", 60);
+    const social = learnRoadmap(await row())!;
+    expect(social.totalDays).toBe(social.standardDays);
+    expect(social.skills.map((s) => s.state)).toEqual(["current", "next", "next"]);
+    expect(social.skills[0].days.from).toBe(1);
+    expect(social.skills[2].days.to).toBe(social.totalDays);
+    await chooseTrack(await row(), "social-media-management", 120);
+    expect(learnRoadmap(await row())!.totalDays).toBeLessThan(social.totalDays);
+    await chooseTrack(await row(), "web-development", 60);
+    expect(learnRoadmap(await row())!.totalDays).not.toBe(social.totalDays);
+  });
+
+  it("moves to the next skill when one is finished, and keeps it finished in another skill set", async () => {
+    await chooseTrack(await row(), "social-media-management", 60);
+    for (let i = 0; i < path.steps.length; i++) await sendProof(await row(), proof(i));
+    const after = learnRoadmap(await row())!;
+    expect(after.skills.map((s) => s.state)).toEqual(["done", "current", "next"]);
+    expect(after.now?.skillId).toBe("social-media-strategy");
+    expect((await learnPath(await row(), path.id))!.roadmap?.next?.id).toBe("social-media-strategy");
+    // The next skill's days carry on from the first one's.
+    const next = (await learnPath(await row(), "social-media-strategy"))!;
+    expect(next.plan[0].days).toEqual(after.now!.days);
+    await chooseTrack(await row(), "web-development", 60);
+    await chooseTrack(await row(), "social-media-management", 60);
+    expect(learnRoadmap(await row())!.done).toBe(path.steps.length);
+  });
+
+  it("has none until a skill set is chosen, and refuses unknown ones", async () => {
+    expect(learnRoadmap(await row())).toBeNull();
+    await expect(chooseTrack(await row(), "made-up", 60)).rejects.toMatchObject({ status: 404 });
   });
 });

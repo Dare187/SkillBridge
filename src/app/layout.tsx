@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s · SkillBridge",
   },
   description:
-    "SkillBridge helps you find skills beyond your qualifications, understand how you like to work, and build a practical 90-day plan toward a career that fits.",
+    "SkillBridge helps you find skills beyond your qualifications, understand how you like to work, and learn tech skills step by step toward a career that fits.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

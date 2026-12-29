@@ -126,7 +126,7 @@ src/
 3. ✅ AI skill identification and evidence (with the Screen 3 redesign: activity cards, uploads, review)
 4. Combined preference and skills analysis
 5. Career recommendations and skill gaps
-6. 90-day roadmap
+6. Skill roadmap (days depend on the skill set)
 7. Proof-of-work projects
 8. Opportunities
 

@@ -11,7 +11,7 @@ export default function CareersPage() {
     <Container className="py-12 sm:py-16">
       <JourneyProgress current="careers" />
       <PageIntro eyebrow="Career paths" title="Where your skills can take you.">
-        Careers that use the skills you already have. Pick one to get your 90-day plan.
+        Careers that use the skills you already have. Pick one to see the roadmap for it.
       </PageIntro>
       <div className="mt-10">
         <CareersView />

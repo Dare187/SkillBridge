@@ -6,7 +6,8 @@ import { getDb, schema } from "@/lib/db";
 import type { ProfileRow } from "@/lib/db/schema";
 import { findSkillPath, skillPaths } from "@/lib/learn/catalogue";
 import { currentStep, planDays, type StepDays } from "@/lib/learn/plan";
-import { learningSchema, minutesOptions, type Learning, type LearnStep, type MinutesPerDay, type SkillPath, type StepDone, type StepProofInput } from "@/lib/learn/schema";
+import { findTrack, tracks, trackForCareer, trackSkills, type Track } from "@/lib/learn/tracks";
+import { learningSchema, minutesOptions, STANDARD_MINUTES, type Learning, type LearnStep, type MinutesPerDay, type SkillPath, type StepDone, type StepProofInput } from "@/lib/learn/schema";
 import { latestCareers } from "./careers-service";
 
 export class LearnError extends Error {
@@ -20,7 +21,7 @@ export class LearnError extends Error {
 
 export const storedLearning = (row: Pick<ProfileRow, "learning"> | null): Learning => {
   const parsed = learningSchema.safeParse(row?.learning ?? {});
-  return parsed.success ? parsed.data : {};
+  return parsed.success ? parsed.data : learningSchema.parse({});
 };
 
 export type PathCard = {
@@ -45,10 +46,14 @@ export type StepView = Pick<LearnStep, "id" | "title" | "minutes"> & {
   sent?: StepDone;
 };
 
-export type PathView = PathCard & Pick<SkillPath, "outcome" | "app"> & { plan: StepView[]; totalDays: number; canAddLink: boolean };
+export type PathView = PathCard & Pick<SkillPath, "outcome" | "app"> & { plan: StepView[];
+    canAddLink: boolean;
+    /** Set when this skill is part of the person's roadmap: days are then counted from the start of the roadmap. */
+    roadmap: { name: string; next: { id: string; name: string } | null } | null;
+  };
 
 const card = (path: SkillPath, learning: Learning, gaps: string[]): PathCard => {
-  const mine = learning[path.id];
+  const mine = learning.skills[path.id];
   return {
     id: path.id,
     name: path.name,
@@ -57,10 +62,18 @@ const card = (path: SkillPath, learning: Learning, gaps: string[]): PathCard => 
     done: path.steps.filter((s) => mine?.done[s.id]).length,
     started: !!mine,
     days: Object.fromEntries(minutesOptions.map((m) => [m, planDays(path.steps, m).total])) as Record<MinutesPerDay, number>,
-    minutesPerDay: mine?.minutesPerDay ?? null,
+    minutesPerDay: mine ? learning.minutesPerDay : null,
     suggestedFor: gaps.find((g) => path.matches.test(g)) ?? null,
   };
 };
+
+const isFinished = (path: SkillPath, learning: Learning) => path.steps.every((s) => learning.skills[path.id]?.done[s.id]);
+
+/** The first unfinished skill in a skill set, other than the one given. */
+function nextSkill(track: Track, learning: Learning, except?: string) {
+  const next = trackSkills(track).find((s) => s.id !== except && !isFinished(s, learning));
+  return next ? { id: next.id, name: next.name } : null;
+}
 
 /** Skills to build, from the person's career paths. */
 async function gapNames(row: ProfileRow | null): Promise<string[]> {
@@ -85,15 +98,18 @@ export async function learnPath(row: ProfileRow | null, skillId: string): Promis
   const path = findSkillPath(skillId);
   if (!path) return null;
   const learning = storedLearning(row);
-  const mine = learning[path.id];
-  const plan = planDays(path.steps, mine?.minutesPerDay ?? 60);
+  const mine = learning.skills[path.id];
+  const track = findTrack(learning.track);
+  const inTrack = track?.skills.includes(path.id) ? track : null;
+  const before = inTrack ? trackSkills(inTrack).slice(0, inTrack.skills.indexOf(path.id)).flatMap((s) => s.steps) : [];
+  const days = planDays([...before, ...path.steps], learning.minutesPerDay).days.slice(before.length);
   const now = mine ? currentStep(path.steps, mine.done) : null;
   return {
     ...card(path, learning, await gapNames(row)),
     outcome: path.outcome,
     app: path.app,
-    totalDays: plan.total,
     canAddLink: canAddLink(row),
+    roadmap: inTrack ? { name: inTrack.name, next: nextSkill(inTrack, learning, path.id) } : null,
     plan: path.steps.map((s, i) => {
       const sent = mine?.done[s.id];
       const state = sent ? "done" : s.id === now?.id ? "current" : "locked";
@@ -101,7 +117,7 @@ export async function learnPath(row: ProfileRow | null, skillId: string): Promis
         id: s.id,
         title: s.title,
         minutes: s.minutes,
-        days: plan.days[i],
+        days: days[i],
         state,
         ...(state === "locked" ? {} : { open: { resource: s.resource, task: s.task, proof: s.proof, question: s.check.question, options: s.check.options } }),
         ...(sent ? { sent } : {}),
@@ -123,7 +139,20 @@ async function change(profileId: string, edit: (current: Learning) => Learning) 
 /** Start a path, or change the daily time on one already started. Finished steps are always kept. */
 export async function startPath(row: ProfileRow, skillId: string, minutesPerDay: MinutesPerDay) {
   if (!findSkillPath(skillId)) throw new LearnError("We don't have that skill yet.", 404);
-  await change(row.id, (l) => ({ ...l, [skillId]: { ...(l[skillId] ?? { startedAt: new Date().toISOString(), done: {} }), minutesPerDay } }));
+  await change(row.id, (l) => ({ ...l, minutesPerDay, skills: withStarted(l.skills, [skillId]) }));
+}
+
+/** Mark skills as started without touching any that already are. */
+const withStarted = (skills: Learning["skills"], ids: string[]): Learning["skills"] => ({
+  ...Object.fromEntries(ids.map((id) => [id, { startedAt: new Date().toISOString(), done: {} }])),
+  ...skills,
+});
+
+/** Choose a skill set, or change the daily time. Steps already finished in any skill still count. */
+export async function chooseTrack(row: ProfileRow, trackId: string, minutesPerDay: MinutesPerDay) {
+  const track = findTrack(trackId);
+  if (!track) throw new LearnError("We don't have that skill set yet.", 404);
+  await change(row.id, (l) => ({ track: track.id, minutesPerDay, skills: withStarted(l.skills, track.skills) }));
 }
 
 /**
@@ -144,11 +173,119 @@ export async function sendProof(row: ProfileRow, input: StepProofInput) {
   }
 
   await change(row.id, (l) => {
-    const mine = l[path.id];
+    const mine = l.skills[path.id];
     if (!mine) throw new LearnError("Start this skill first.", 409);
     if (!mine.done[step.id] && currentStep(path.steps, mine.done)?.id !== step.id) throw new LearnError("Finish the step before this one first.", 409);
     if (input.answer !== step.check.answer) throw new LearnError("That answer isn't right yet. Look at the lesson again and have another go.", 422);
-    return { ...l, [path.id]: { ...mine, done: { ...mine.done, [step.id]: { note: input.note, link, at: mine.done[step.id]?.at ?? new Date().toISOString() } } } };
+    const done = { ...mine.done, [step.id]: { note: input.note, link, at: mine.done[step.id]?.at ?? new Date().toISOString() } };
+    return { ...l, skills: { ...l.skills, [path.id]: { ...mine, done } } };
   });
   return { why: step.check.why };
+}
+
+export type TrackCard = Pick<Track, "id" | "name" | "summary" | "outcome" | "devices"> & {
+  skills: Array<{ id: string; name: string }>;
+  /** Learning days for each daily time. */
+  days: Record<MinutesPerDay, number>;
+  /** Days at the recommended daily time. */
+  standardDays: number;
+  /** One of the person's own career paths that this skill set leads to. */
+  suggestedFor: string | null;
+};
+
+export type RoadmapSkill = {
+  id: string;
+  name: string;
+  outcome: string;
+  days: StepDays;
+  steps: number;
+  done: number;
+  state: "done" | "current" | "next";
+};
+
+export type LearnRoadmap = Omit<TrackCard, "skills" | "suggestedFor"> & {
+  minutesPerDay: MinutesPerDay;
+  totalDays: number;
+  steps: number;
+  done: number;
+  skills: RoadmapSkill[];
+  /** What to do now, or null when everything is finished. */
+  now: { skillId: string; skill: string; step: string; days: StepDays; minutes: number } | null;
+};
+
+const daysFor = (track: Track) => {
+  const steps = trackSkills(track).flatMap((s) => s.steps);
+  return Object.fromEntries(minutesOptions.map((m) => [m, planDays(steps, m).total])) as Record<MinutesPerDay, number>;
+};
+
+/** Every skill set, with ones that match the person's career paths first. */
+export async function trackCards(row: ProfileRow | null): Promise<TrackCard[]> {
+  const careers = row ? await latestCareers(row.id) : null;
+  const titles = careers?.careers.paths.map((p) => p.title) ?? [];
+  const cards = tracks.map((t) => {
+    const days = daysFor(t);
+    return {
+      id: t.id,
+      name: t.name,
+      summary: t.summary,
+      outcome: t.outcome,
+      devices: t.devices,
+      skills: trackSkills(t).map((s) => ({ id: s.id, name: s.name })),
+      days,
+      standardDays: days[STANDARD_MINUTES],
+      suggestedFor: titles.find((title) => trackForCareer(title)?.id === t.id) ?? null,
+    };
+  });
+  return cards.sort((a, b) => Number(!!b.suggestedFor) - Number(!!a.suggestedFor));
+}
+
+/** The person's roadmap: the skills in their skill set, in order, with the days each one takes. */
+export function learnRoadmap(row: Pick<ProfileRow, "learning"> | null): LearnRoadmap | null {
+  const learning = storedLearning(row);
+  const track = findTrack(learning.track);
+  if (!track) return null;
+  const paths = trackSkills(track);
+  const plan = planDays(paths.flatMap((p) => p.steps), learning.minutesPerDay);
+  const doneIn = (p: SkillPath) => p.steps.filter((s) => learning.skills[p.id]?.done[s.id]).length;
+  const next = nextSkill(track, learning);
+  let offset = 0;
+  let now: LearnRoadmap["now"] = null;
+  const skills = paths.map((p): RoadmapSkill => {
+    const days = plan.days.slice(offset, offset + p.steps.length);
+    offset += p.steps.length;
+    const step = p.id === next?.id ? currentStep(p.steps, learning.skills[p.id]?.done ?? {}) : null;
+    if (step) now = { skillId: p.id, skill: p.name, step: step.title, days: days[p.steps.indexOf(step)], minutes: step.minutes };
+    return {
+      id: p.id,
+      name: p.name,
+      outcome: p.outcome,
+      days: { from: days[0].from, to: days[days.length - 1].to },
+      steps: p.steps.length,
+      done: doneIn(p),
+      state: isFinished(p, learning) ? "done" : p.id === next?.id ? "current" : "next",
+    };
+  });
+  const days = daysFor(track);
+  return {
+    id: track.id,
+    name: track.name,
+    summary: track.summary,
+    outcome: track.outcome,
+    devices: track.devices,
+    days,
+    standardDays: days[STANDARD_MINUTES],
+    minutesPerDay: learning.minutesPerDay,
+    totalDays: plan.total,
+    steps: skills.reduce((n, s) => n + s.steps, 0),
+    done: skills.reduce((n, s) => n + s.done, 0),
+    skills,
+    now,
+  };
+}
+
+/** For /roadmap?path=<career id>: the career's title and the skill set for it, if there is one yet. */
+export async function careerMatch(row: ProfileRow | null, careerId: string | null) {
+  if (!row || !careerId) return null;
+  const title = (await latestCareers(row.id))?.careers.paths.find((p) => p.id === careerId)?.title;
+  return title ? { title, trackId: trackForCareer(title)?.id ?? null } : null;
 }

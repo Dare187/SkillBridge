@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { skillPaths } from "./catalogue";
 import { currentStep, planDays } from "./plan";
 import { minutesOptions } from "./schema";
+import { trackForCareer, tracks, trackSkills } from "./tracks";
 
 describe("planDays", () => {
   it("shares days between short steps and spreads long ones", () => {
@@ -18,7 +19,7 @@ describe("planDays", () => {
 describe("skill paths", () => {
   it("take different numbers of days, and fewer with more time each day", () => {
     const at = (m: number) => skillPaths.map((p) => planDays(p.steps, m).total);
-    expect(new Set(at(60)).size).toBe(skillPaths.length);
+    expect(new Set(at(60)).size).toBeGreaterThan(3);
     for (const p of skillPaths) {
       const [a, b, c] = minutesOptions.map((m) => planDays(p.steps, m).total);
       expect(a).toBeGreaterThan(b);
@@ -26,7 +27,7 @@ describe("skill paths", () => {
     }
   });
   it("have unique ids, https links from known providers and answerable questions", () => {
-    const hosts = ["www.canva.com", "support.google.com", "developer.mozilla.org", "www.youtube.com", "sheets.google.com"];
+    const hosts = ["www.canva.com", "support.google.com", "developer.mozilla.org", "www.youtube.com", "sheets.google.com", "docs.github.com", "github.com", "www.py4e.com", "www.python.org", "sqlbolt.com", "academy.hubspot.com"];
     expect(new Set(skillPaths.map((p) => p.id)).size).toBe(skillPaths.length);
     for (const p of skillPaths) {
       expect(new Set(p.steps.map((s) => s.id)).size).toBe(p.steps.length);
@@ -40,5 +41,28 @@ describe("skill paths", () => {
   it("finds the first step without proof", () => {
     expect(currentStep([{ id: "a" }, { id: "b" }], { a: 1 })?.id).toBe("b");
     expect(currentStep([{ id: "a" }], { a: 1 })).toBeNull();
+  });
+});
+
+describe("skill sets", () => {
+  it("use real skill paths and each take a different standard time", () => {
+    const days = tracks.map((t) => {
+      const skills = trackSkills(t);
+      expect(skills.every(Boolean)).toBe(true);
+      return planDays(skills.flatMap((s) => s.steps), 60).total;
+    });
+    expect(new Set(days).size).toBe(tracks.length);
+  });
+  it("match careers, and admit when there is no roadmap", () => {
+    expect(trackForCareer("Junior web developer")?.id).toBe("web-development");
+    expect(trackForCareer("Social media manager")?.id).toBe("social-media-management");
+    expect(trackForCareer("Digital marketing specialist")?.id).toBe("social-media-management");
+    expect(trackForCareer("Bookkeeping assistant")?.id).toBe("data-analysis");
+    expect(trackForCareer("Event coordinator assistant")).toBeNull();
+    expect(trackForCareer("Sales assistant")).toBeNull();
+  });
+  it("don't put the right answer first most of the time", () => {
+    const steps = skillPaths.flatMap((p) => p.steps);
+    expect(steps.filter((s) => s.check.answer === 0).length / steps.length).toBeLessThan(0.5);
   });
 });

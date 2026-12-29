@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Briefcase, Check, Compass, Hammer, Map, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
+import { daysLabel } from "@/lib/learn/plan";
+import type { LearnRoadmap } from "@/lib/server/learn-service";
 import { cn } from "@/lib/cn";
 import { appNav } from "@/components/layout/nav";
 import { Badge } from "@/components/ui/badge";
@@ -36,11 +38,7 @@ type Dashboard =
       preferences: string[] | null;
       careers: Array<{ id: string; title: string; suitability: number | null; why: string }> | null;
       careersMode: "live" | "demo" | null;
-      roadmap: Array<{ id: string; pathTitle: string; total: number; done: number }>;
-      roadmapFocus: {
-        phase: { id: string; label: string; days: string } | null;
-        nextTask: { id: string; title: string; week: number; hours: number; kind: string } | null;
-      } | null;
+      roadmap: LearnRoadmap | null;
       next: { title: string; detail: string; href: string; cta: string };
       completion: Array<{ id: string; label: string; done: boolean; href: string }>;
       encouragement: string;
@@ -241,7 +239,7 @@ function StartedDashboard({ data }: { data: Started }) {
           )}
         </Panel>
 
-        {/* 4. 90-day roadmap */}
+        {/* 4. Roadmap */}
         <RoadmapPanel data={data} />
 
         {/* 5. Proof of Work */}
@@ -320,43 +318,37 @@ function StartedDashboard({ data }: { data: Started }) {
 }
 
 function RoadmapPanel({ data }: { data: Started }) {
-  const roadmap = data.roadmap[0] ?? null;
-  const pct = roadmap && roadmap.total ? Math.round((roadmap.done / roadmap.total) * 100) : 0;
-  const focus = data.roadmapFocus;
+  const { roadmap } = data;
+  const pct = roadmap?.steps ? Math.round((roadmap.done / roadmap.steps) * 100) : 0;
   return (
-    <Panel className="lg:col-span-7" icon={Map} eyebrow="90-day roadmap" title={roadmap ? roadmap.pathTitle : "Your roadmap"} href="/roadmap" cta={roadmap ? "View full roadmap" : "Make a roadmap"}>
+    <Panel className="lg:col-span-7" icon={Map} eyebrow="My roadmap" title={roadmap ? roadmap.name : "Your roadmap"} href="/roadmap" cta={roadmap ? "View full roadmap" : "Choose a skill set"}>
       {roadmap ? (
         <>
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="text-espresso-700">
-              {roadmap.done} of {roadmap.total} tasks done
+              {roadmap.done} of {roadmap.steps} steps completed · {roadmap.totalDays} days in all
             </span>
             <span className="font-medium text-sage-700">{pct}%</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-beige" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Roadmap progress">
             <div className="h-full rounded-full bg-sage transition-[width] duration-500" style={{ width: `${pct}%` }} />
           </div>
-          {focus?.phase && focus.nextTask ? (
-            <div className="mt-5 grid gap-3 sm:grid-cols-[auto_1fr]">
-              <div className="rounded-[var(--radius-control)] bg-sand/80 px-4 py-3">
-                <p className="label-caps text-taupe-700">Current phase</p>
-                <p className="mt-1 font-display text-xl leading-tight">{focus.phase.label}</p>
-                <p className="text-xs text-muted">{focus.phase.days}</p>
-              </div>
-              <div className="rounded-[var(--radius-control)] border border-terracotta-100 bg-terracotta-50 px-4 py-3">
-                <p className="label-caps text-terracotta-700">Next task · Week {focus.nextTask.week}</p>
-                <p className="mt-1 font-medium leading-snug text-espresso">{focus.nextTask.title}</p>
-                <p className="text-xs text-muted">About {focus.nextTask.hours} {focus.nextTask.hours === 1 ? "hour" : "hours"}</p>
-              </div>
+          {roadmap.now ? (
+            <div className="mt-5 rounded-[var(--radius-control)] border border-terracotta-100 bg-terracotta-50 px-4 py-3">
+              <p className="label-caps text-terracotta-700">Next step · {daysLabel(roadmap.now.days)}</p>
+              <p className="mt-1 font-medium leading-snug text-espresso">{roadmap.now.step}</p>
+              <p className="text-xs text-muted">
+                {roadmap.now.skill} · about {roadmap.now.minutes} minutes
+              </p>
             </div>
           ) : (
             <Notice tone="sage" className="mt-5">
-              Every task on this roadmap is ticked. Well done.
+              You&rsquo;ve completed every step on this roadmap. Well done.
             </Notice>
           )}
         </>
       ) : (
-        <Empty>No roadmap yet. Choose a career path and we&rsquo;ll build a 90-day plan: learn, build, then get opportunity-ready.</Empty>
+        <Empty>No roadmap yet. Pick a tech skill set, such as web development or social media management, and follow it step by step.</Empty>
       )}
     </Panel>
   );

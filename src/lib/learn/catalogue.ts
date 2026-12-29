@@ -1,4 +1,5 @@
-import type { SkillPath } from "./schema";
+import { techPaths } from "./catalogue-tech";
+import type { LearnStep, SkillPath } from "./schema";
 
 /**
  * The skill paths. Links were taken from each provider's own pages in December 2026. When adding a path, open
@@ -11,7 +12,7 @@ const canvaSocial = (slug: string) => `https://www.canva.com/design-school/cours
 const sheetsHelp = (path: string) => `https://support.google.com/docs/${path}?hl=en`;
 const mdn = (slug: string) => `https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/${slug}`;
 
-export const skillPaths: SkillPath[] = [
+const written: SkillPath[] = [
   {
     id: "social-media-design",
     name: "Social media design",
@@ -312,6 +313,17 @@ export const skillPaths: SkillPath[] = [
       },
     ],
   },
+  ...techPaths,
 ];
+
+/** Turn the options round so that the right answer isn't usually the first one. */
+function turned(step: LearnStep, i: number): LearnStep {
+  const { options, answer } = step.check;
+  if (answer !== 0) return step;
+  const by = i % options.length;
+  return { ...step, check: { ...step.check, options: options.map((_, n) => options[(n - by + options.length) % options.length]), answer: by } };
+}
+
+export const skillPaths: SkillPath[] = written.map((p) => ({ ...p, steps: p.steps.map(turned) }));
 
 export const findSkillPath = (id: string) => skillPaths.find((p) => p.id === id) ?? null;

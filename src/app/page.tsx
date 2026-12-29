@@ -16,14 +16,14 @@ const howItWorks = [
   { title: "Tell us what you have done", body: "Tap the activities you've tried. No long forms." },
   { title: "Discover your hidden skills", body: "AI turns your answers into skills, each with evidence." },
   { title: "Explore suitable career paths", body: "Two or three realistic options, with what's missing." },
-  { title: "Build practical proof", body: "A 90-day plan and projects that show what you can do." },
+  { title: "Build practical proof", body: "A step-by-step roadmap and projects that show what you can do." },
   { title: "Connect to opportunities", body: "Internships, jobs, training, mentors and community networks." },
 ];
 
 const differentiators = [
   { title: "Skills beyond qualifications", body: "We look at side businesses, church and community work, hobbies and projects, not just certificates." },
   { title: "Every skill has evidence", body: "Each skill shows where it came from, how confident we are, and whether it's shown, self-reported or a guess. You confirm it." },
-  { title: "Personal careers and roadmaps", body: "Career paths with a clear reason, an explained fit estimate, the gaps to close and a 90-day plan." },
+  { title: "Personal careers and roadmaps", body: "Career paths with a clear reason, an explained fit estimate, the gaps to close and a roadmap with direct links to lessons." },
   { title: "A proof-of-work builder", body: "Practical projects with steps, deliverables and a place to submit your evidence." },
   { title: "Real opportunities", body: "Opportunities matched to your skills and interests, with why each one fits. Sample listings are always labelled." },
 ];
@@ -71,7 +71,7 @@ export default function Home() {
               </div>
             </Card>
             <Card className="absolute bottom-2 right-[6%] hidden w-64 p-5 text-left lg:block">
-              <Eyebrow className="text-muted">Your 90 days</Eyebrow>
+              <Eyebrow className="text-muted">Your roadmap</Eyebrow>
               <ol className="mt-4 space-y-3 text-sm">
                 <li className="flex items-center gap-3 text-sage-700"><span className="size-2.5 rounded-full bg-sage" aria-hidden /> Learn</li>
                 <li className="flex items-center gap-3 font-medium text-terracotta-700"><span className="size-2.5 rounded-full bg-terracotta ring-4 ring-terracotta-100" aria-hidden /> Build proof</li>

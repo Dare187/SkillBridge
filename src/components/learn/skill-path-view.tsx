@@ -5,15 +5,15 @@ import { ArrowLeft, Check, ExternalLink, Lock } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { daysLabel } from "@/lib/learn/plan";
-import { minutesOptions, NOTE_MAX, NOTE_MIN, type MinutesPerDay } from "@/lib/learn/schema";
+import { NOTE_MAX, NOTE_MIN, type MinutesPerDay } from "@/lib/learn/schema";
 import type { PathView, StepView } from "@/lib/server/learn-service";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Card, Eyebrow } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
 import { ProgressBar } from "./progress-bar";
+import { TimePicker } from "./time-picker";
 
-const timeLabels: Record<MinutesPerDay, string> = { 30: "30 minutes", 60: "1 hour", 120: "2 hours" };
 const about = (m: number) => (m < 60 ? `About ${m} min` : `About ${Math.round((m / 60) * 10) / 10} ${m === 60 ? "hour" : "hours"}`);
 
 export function SkillPathView({ skillId }: { skillId: string }) {
@@ -63,30 +63,15 @@ export function SkillPathView({ skillId }: { skillId: string }) {
     <div className="grid gap-8 lg:grid-cols-[1fr_20rem] lg:items-start">
       <aside className="space-y-6 lg:order-2">
         <Card>
-          <fieldset disabled={saving}>
-            <legend className="font-semibold text-espresso">Time you have each day</legend>
-            <div className="mt-3 space-y-2">
-              {minutesOptions.map((m) => (
-                <label key={m} className={cn("flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-control)] border px-4 py-2 text-sm", minutes === m ? "border-terracotta bg-terracotta-50" : "border-line bg-paper")}>
-                  <span className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="minutes"
-                      value={m}
-                      checked={minutes === m}
-                      onChange={() => {
-                        setMinutes(m);
-                        if (path.started) void start(m);
-                      }}
-                      className="accent-terracotta"
-                    />
-                    {timeLabels[m]}
-                  </span>
-                  <span className="text-muted">{path.days[m]} days</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <TimePicker
+            value={minutes}
+            days={path.days}
+            disabled={saving}
+            onChange={(m) => {
+              setMinutes(m);
+              if (path.started) void start(m);
+            }}
+          />
           {path.started ? <ProgressBar done={path.done} total={path.steps} className="mt-6" /> : null}
           {!path.started ? (
             <Button className="mt-6 w-full" loading={saving} onClick={() => start(minutes)}>
@@ -103,8 +88,8 @@ export function SkillPathView({ skillId }: { skillId: string }) {
           </a>
           <p className="mt-2 text-sm text-espresso-700">{path.app.note}</p>
         </Card>
-        <Link href="/learn" className="inline-flex items-center gap-1.5 text-sm font-semibold text-terracotta-700 underline-offset-4 hover:underline">
-          <ArrowLeft className="size-4" aria-hidden /> All skills
+        <Link href={path.roadmap ? "/roadmap" : "/learn"} className="inline-flex items-center gap-1.5 text-sm font-semibold text-terracotta-700 underline-offset-4 hover:underline">
+          <ArrowLeft className="size-4" aria-hidden /> {path.roadmap ? "My roadmap" : "All skills"}
         </Link>
       </aside>
 
@@ -114,7 +99,15 @@ export function SkillPathView({ skillId }: { skillId: string }) {
           <Notice tone="sage" className="mb-6">
             <p className="font-display text-2xl">You completed every step.</p>
             <p className="mt-2">You now have: {path.outcome.charAt(0).toLowerCase() + path.outcome.slice(1)}</p>
-            <ButtonLink href="/learn" variant="secondary" className="mt-4">Pick another skill</ButtonLink>
+            {path.roadmap?.next ? (
+              <ButtonLink href={`/learn/${path.roadmap.next.id}`} className="mt-4">
+                Next skill: {path.roadmap.next.name}
+              </ButtonLink>
+            ) : (
+              <ButtonLink href={path.roadmap ? "/roadmap" : "/learn"} variant="secondary" className="mt-4">
+                {path.roadmap ? "Back to my roadmap" : "Pick another skill"}
+              </ButtonLink>
+            )}
           </Notice>
         ) : !path.started ? (
           <Notice className="mb-6">

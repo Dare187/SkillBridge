@@ -35,6 +35,8 @@ export type SkillPath = {
 };
 
 export const minutesOptions = [30, 60, 120] as const;
+/** The recommended daily time. A skill set's standard number of days is worked out from it. */
+export const STANDARD_MINUTES = 60;
 export type MinutesPerDay = (typeof minutesOptions)[number];
 export const NOTE_MIN = 20;
 export const NOTE_MAX = 1500;
@@ -42,6 +44,8 @@ export const NOTE_MAX = 1500;
 const minutes = z.union([z.literal(30), z.literal(60), z.literal(120)]);
 
 export const startSchema = z.object({ skillId: z.string().min(1).max(60), minutesPerDay: minutes });
+
+export const trackRequestSchema = z.object({ trackId: z.string().min(1).max(60), minutesPerDay: minutes });
 
 export const stepProofSchema = z.object({
   skillId: z.string().min(1).max(60),
@@ -59,9 +63,10 @@ export type StepProofInput = z.output<typeof stepProofSchema>;
 const doneSchema = z.object({ note: z.string(), link: z.string().nullable().default(null), at: z.string() });
 export type StepDone = z.infer<typeof doneSchema>;
 
-/** What is saved on the profile, keyed by skill path, then by step. */
-export const learningSchema = z.record(
-  z.string(),
-  z.object({ minutesPerDay: minutes, startedAt: z.string(), done: z.record(z.string(), doneSchema).default({}) }),
-);
+/** What is saved on the profile: the chosen skill set, one daily time for everything, and finished steps by skill. */
+export const learningSchema = z.object({
+  track: z.string().nullable().default(null),
+  minutesPerDay: minutes.default(60),
+  skills: z.record(z.string(), z.object({ startedAt: z.string(), done: z.record(z.string(), doneSchema).default({}) })).default({}),
+});
 export type Learning = z.infer<typeof learningSchema>;
