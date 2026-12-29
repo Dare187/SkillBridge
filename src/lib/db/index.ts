@@ -1,4 +1,5 @@
 import "server-only";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
@@ -139,6 +140,9 @@ async function createDb(): Promise<Db> {
     const { PGlite } = await import("@electric-sql/pglite");
     const { drizzle } = await import("drizzle-orm/pglite");
     const dir = process.env.PGLITE_DATA_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "pglite");
+    // PGlite creates only the last folder in the path, so a fresh clone (no ./data yet) would fail without this.
+    // Addresses such as memory:// aren't folders.
+    if (!dir.includes("://")) await mkdir(dir, { recursive: true });
     const client = new PGlite(dir);
     db = drizzle(client, { schema }) as unknown as Db;
   }
