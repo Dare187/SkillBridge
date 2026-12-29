@@ -1,14 +1,14 @@
 import { journeySteps } from "@/lib/journey";
 import { cn } from "@/lib/cn";
 
-/** Journey progress: sage for completed steps, terracotta for the current one. */
+/** Progress through Discover: sage for completed steps, terracotta for the current one. */
 export function JourneyProgress({ current }: { current: (typeof journeySteps)[number]["slug"] }) {
   const index = journeySteps.findIndex((s) => s.slug === current);
   return (
     <nav aria-label="Your progress" className="mb-10">
       <div className="flex items-baseline justify-between gap-4 text-sm">
         <p className="font-semibold text-terracotta-700">
-          Step {index + 1} of {journeySteps.length}
+          Discover: step {index + 1} of {journeySteps.length}
         </p>
         <p className="hidden text-muted sm:block">{journeySteps[index].title}</p>
       </div>

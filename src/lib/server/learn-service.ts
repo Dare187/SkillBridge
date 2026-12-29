@@ -152,7 +152,7 @@ const withStarted = (skills: Learning["skills"], ids: string[]): Learning["skill
 export async function chooseTrack(row: ProfileRow, trackId: string, minutesPerDay: MinutesPerDay) {
   const track = findTrack(trackId);
   if (!track) throw new LearnError("We don't have that skill set yet.", 404);
-  await change(row.id, (l) => ({ track: track.id, minutesPerDay, skills: withStarted(l.skills, track.skills) }));
+  await change(row.id, (l) => ({ ...l, track: track.id, minutesPerDay, skills: withStarted(l.skills, track.skills) }));
 }
 
 /**
@@ -289,3 +289,13 @@ export async function careerMatch(row: ProfileRow | null, careerId: string | nul
   const title = (await latestCareers(row.id))?.careers.paths.find((p) => p.id === careerId)?.title;
   return title ? { title, trackId: trackForCareer(title)?.id ?? null } : null;
 }
+
+export async function setOwnSkills(row: ProfileRow, have: string[]) {
+  await change(row.id, (l) => ({ ...l, have: [...new Set(have)] }));
+}
+
+/** Skill paths with every step finished. */
+export const finishedPaths = (row: Pick<ProfileRow, "learning"> | null) => {
+  const learning = storedLearning(row);
+  return skillPaths.filter((p) => isFinished(p, learning)).map((p) => p.id);
+};

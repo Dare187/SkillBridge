@@ -11,8 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
+import { OwnSkillsForm } from "./own-skills-form";
 
-type Response = { items: MatchedOpportunity[]; saved: string[]; basedOn: "careers" | "interests" | "nothing"; ageBand: string | null; sample: boolean };
+type Response = { items: MatchedOpportunity[]; saved: string[]; basedOn: "careers" | "skills" | "interests" | "nothing"; have: string[]; ageBand: string | null; sample: boolean };
 
 const selectClass = "min-w-0 rounded-[var(--radius-control)] border border-line-strong bg-paper px-3 py-2 text-sm text-espresso focus:border-terracotta focus:outline-none";
 
@@ -20,6 +21,7 @@ export function OpportunitiesView() {
   const [data, setData] = useState<Response | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(noFilters);
+  const [editing, setEditing] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -64,14 +66,15 @@ export function OpportunitiesView() {
 
   if (data.basedOn === "nothing") {
     return (
-      <div className="max-w-xl">
+      <div>
         {sampleBanner}
-        <Notice>
-          <p>First see your career paths, so we can match opportunities to your skills.</p>
-          <ButtonLink href="/careers" className="mt-4">
-            See my career paths
-          </ButtonLink>
-        </Notice>
+        <OwnSkillsForm<Response> initial={data.have} ageBand={data.ageBand} onSaved={setData} />
+        <p className="text-sm text-espresso-700">
+          Not sure what your skills are?{" "}
+          <a href="/experience" className="font-semibold text-terracotta-700 underline underline-offset-4">
+            Discover them first
+          </a>
+        </p>
       </div>
     );
   }
@@ -88,6 +91,24 @@ export function OpportunitiesView() {
   return (
     <div>
       {sampleBanner}
+      {editing ? (
+        <OwnSkillsForm<Response>
+          initial={data.have}
+          ageBand={data.ageBand}
+          onSaved={(d) => {
+            setData(d);
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <p className="mb-6 text-sm text-espresso-700">
+          {data.have.length ? <>Your skills: {data.have.join(", ")}. </> : null}
+          <button type="button" onClick={() => setEditing(true)} className="font-semibold text-terracotta-700 underline underline-offset-4">
+            {data.have.length ? "Change my skills" : "Add skills I already have"}
+          </button>
+        </p>
+      )}
       {data.basedOn === "interests" ? (
         <Notice className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <span>Based on your interests only. See your career paths for better matches.</span>

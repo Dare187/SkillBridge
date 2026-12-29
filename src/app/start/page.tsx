@@ -1,50 +1,52 @@
 import type { Metadata } from "next";
-import { ButtonLink } from "@/components/ui/button";
+import Link from "next/link";
+import { ArrowRight, Briefcase, Hammer, Sparkles } from "lucide-react";
 import { Container } from "@/components/ui/container";
-import { Notice } from "@/components/ui/status";
 import { PageIntro } from "@/components/layout/page-intro";
-import { journeySteps } from "@/lib/journey";
 
-export const metadata: Metadata = { title: "Get started" };
+export const metadata: Metadata = { title: "Where do you want to start?" };
 
+const phases = [
+  { name: "Discover", icon: Sparkles, who: "I'm not sure what I'm good at", what: "Tell us what you've done and find the skills in it.", action: "Find my skills", href: "/experience" },
+  { name: "Build", icon: Hammer, who: "I want to learn a new skill", what: "Pick a tech skill set and follow it step by step.", action: "Choose a skill set", href: "/roadmap" },
+  { name: "Become", icon: Briefcase, who: "I have skills and want work", what: "Tell us your skills and see the opportunities that fit.", action: "Find opportunities", href: "/opportunities" },
+];
+
+/** The first page after signing up or in: three ways into SkillBridge, in any order. */
 export default function StartPage() {
   return (
-    <Container className="grid gap-14 py-14 sm:py-20 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
-      <div>
-        <PageIntro eyebrow="Before you begin" title="Your SkillBridge journey.">
-          The steps, in order. Your answers are saved on this device as you go, so you can stop and come back.
-        </PageIntro>
-        <Notice className="mt-8 max-w-md">
-          We only use what you tell us. Please don&rsquo;t include private details like your address, ID numbers or
-          health information.
-        </Notice>
-        <ButtonLink href="/experience" size="lg" className="mt-8">
-          Start with your experience
-        </ButtonLink>
-      </div>
-
-      <ol className="relative space-y-2">
-        {journeySteps.map((step, index) => (
-          <li key={step.slug} className="relative flex gap-5 pb-6 last:pb-0">
-            {index < journeySteps.length - 1 ? (
-              <span aria-hidden className="absolute left-[17px] top-10 bottom-0 w-px bg-line-strong" />
-            ) : null}
-            <span
-              className={
-                index === 0
-                  ? "relative flex size-9 shrink-0 items-center justify-center rounded-full bg-terracotta font-display text-espresso-900"
-                  : "relative flex size-9 shrink-0 items-center justify-center rounded-full border border-line-strong bg-paper font-display text-muted"
-              }
+    <Container className="py-12 sm:py-16">
+      <PageIntro eyebrow="Welcome" title="Where do you want to start?">
+        Pick one. You can switch at any time.
+      </PageIntro>
+      <ul className="mt-10 grid gap-5 md:grid-cols-3 md:gap-6">
+        {phases.map(({ name, icon: Icon, who, what, action, href }) => (
+          <li key={name}>
+            <Link
+              href={href}
+              data-phase={name.toLowerCase()}
+              className="group flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-paper p-6 shadow-[var(--shadow-soft)] transition-[box-shadow,border-color] hover:border-terracotta hover:shadow-[var(--shadow-lift)] sm:p-8"
             >
-              {index + 1}
-            </span>
-            <div className="pt-1">
-              <p className="font-semibold text-espresso">{step.title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-muted">{step.summary}</p>
-            </div>
+              <span className="flex size-12 items-center justify-center rounded-full bg-terracotta-50 text-terracotta-700">
+                <Icon className="size-6" aria-hidden />
+              </span>
+              <h2 className="mt-5 font-display text-4xl text-espresso">{name}</h2>
+              <p className="mt-3 font-semibold text-espresso">{who}</p>
+              <p className="mt-1 text-espresso-700">{what}</p>
+              <span className="mt-auto inline-flex items-center gap-1.5 pt-6 font-semibold text-terracotta-700 underline-offset-4 group-hover:underline">
+                {action} <ArrowRight className="size-4" aria-hidden />
+              </span>
+            </Link>
           </li>
         ))}
-      </ol>
+      </ul>
+      <p className="mt-8 text-espresso-700">
+        Been here before?{" "}
+        <Link href="/dashboard" className="font-semibold text-terracotta-700 underline underline-offset-4">
+          Go to my dashboard
+        </Link>
+      </p>
+      <p className="mt-6 max-w-2xl text-sm text-muted">We only use what you tell us. Please don&rsquo;t share private details like your address, ID numbers or health information.</p>
     </Container>
   );
 }

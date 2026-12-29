@@ -118,6 +118,16 @@ export const users = pgTable("users", {
 
 export type UserRow = typeof users.$inferSelect;
 
+/** Password reset links waiting to be used. Only a SHA-256 of each link's token is stored. */
+export const passwordResets = pgTable("password_resets", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdAt: text("created_at").notNull(),
+  expiresAt: text("expires_at").notNull(),
+});
+
 /** Signed-in browsers. Only a SHA-256 of the cookie's random token is stored. */
 export const authSessions = pgTable("auth_sessions", {
   tokenHash: text("token_hash").primaryKey(),

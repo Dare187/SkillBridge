@@ -57,7 +57,7 @@ function useAccount() {
 /** Sign-in link, or the signed-in person's initial leading to My Profile. */
 function AccountButton({ account }: { account: Account | undefined }) {
   const path = usePathname();
-  if (path === "/login" || path === "/signup") return <span aria-hidden />;
+  if (["/login", "/signup", "/forgot-password", "/reset-password"].includes(path)) return <span aria-hidden />;
   if (account === undefined) return <span className="size-10" aria-hidden />;
   if (!account) {
     return (

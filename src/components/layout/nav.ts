@@ -10,7 +10,7 @@ export const marketingNav = [
 
 /** The seven places in the app. Every item leads to a working page. */
 export const appNav: Array<{ href: string; label: string; short: string; icon: LucideIcon; match: string[] }> = [
-  { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, match: ["/dashboard", "/report"] },
+  { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, match: ["/dashboard", "/report", "/start"] },
   { href: "/skills", label: "Discover Skills", short: "Skills", icon: Sparkles, match: ["/skills", "/experience", "/preferences", "/insights"] },
   { href: "/careers", label: "Career Paths", short: "Careers", icon: Compass, match: ["/careers"] },
   { href: "/roadmap", label: "My Roadmap", short: "Roadmap", icon: Map, match: ["/roadmap", "/learn"] },
