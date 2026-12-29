@@ -10,7 +10,7 @@ const { safeNext, signupSchema } = await import("@/lib/auth/schema");
 const db = await getDb();
 
 const now = new Date().toISOString();
-const blank = { createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null, savedOpportunities: null };
+const blank = { createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null, savedOpportunities: null, learning: null };
 let n = 0;
 async function guest(values: Record<string, unknown> = {}) {
   const id = `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;

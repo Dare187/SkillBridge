@@ -45,7 +45,7 @@ const nowIso = () => new Date().toISOString();
 
 function emptyProfileRow(id: string = randomUUID()) {
   const now = nowIso();
-  return { id, createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null, savedOpportunities: null };
+  return { id, createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null, savedOpportunities: null, learning: null };
 }
 
 const isDemo = (row: ProfileRow) => (row.about as { demo?: boolean } | null)?.demo === true;
@@ -62,7 +62,7 @@ export async function claimableGuest(profileId: string | null | undefined): Prom
 
 /** Whether a profile holds anything the person did (answers, files, connections or results). */
 export async function hasProgress(row: ProfileRow): Promise<boolean> {
-  const fields = [row.experience, row.preferenceAnswers, row.activities, row.links, row.skillReview, row.about, row.roadmapProgress, row.projectProof, row.savedOpportunities];
+  const fields = [row.experience, row.preferenceAnswers, row.activities, row.links, row.skillReview, row.about, row.roadmapProgress, row.projectProof, row.savedOpportunities, row.learning];
   if (fields.some((f) => f !== null && f !== undefined)) return true;
   const db = await getDb();
   for (const table of [schema.uploads, schema.connections, schema.analyses] as const) {

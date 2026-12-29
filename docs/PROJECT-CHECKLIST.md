@@ -141,6 +141,14 @@ There are no real GitHub or Google app credentials in this environment. The conn
 - [x] Connections are skippable ("Skip for now"), and turned off on the fictional demo profile
 - [x] Followers, likes, views and stars are never requested or used
 
+## Skill paths (after the hackathon)
+
+- [x] Pick one skill and learn it step by step (`/learn`), separate from the 90-day roadmap
+- [x] Days depend on the skill and on the time the person has each day (30 minutes, 1 hour or 2 hours)
+- [x] Each step opens one exact lesson, from links kept in `src/lib/learn/catalogue.ts` (never written by AI)
+- [x] The next step opens after a write-up and a correct quick question. Self-reported, never called verified
+- [ ] More skills; a regular check for broken links; AI feedback and questions
+
 ## 11–12
 
 Not started. See the full list in the project brief.

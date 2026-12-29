@@ -106,6 +106,8 @@ const MIGRATIONS: string[][] = [
      )`,
     `CREATE INDEX IF NOT EXISTS auth_sessions_user ON auth_sessions (user_id)`,
   ],
+  // Skill paths: started paths and the proof sent in for each step.
+  ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS learning JSONB"],
 ];
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
