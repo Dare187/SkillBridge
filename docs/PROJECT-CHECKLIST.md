@@ -152,8 +152,11 @@ These replace the 90-day roadmap in section 5. The AI roadmap code (`src/lib/roa
 - [x] "Choose this career" opens the matching skill set, or says there isn't one yet
 - [x] One skill can be learned on its own (`/learn`)
 - [x] "Request this skill" saves what people want. The owner sees the counts at `/owner/requests` (set `OWNER_EMAILS`)
-- [ ] Computer skill sets: UI/UX design, backend development, mobile apps, cybersecurity basics, IT support
-- [ ] A regular check for broken links; AI feedback and questions
+- [x] Computer skill sets (`catalogue-computer.ts`): UI/UX design, backend development, mobile apps, cybersecurity basics, IT support
+- [x] YouTube videos on every step, opening at the right part where the video lists its chapters (`videos.ts`)
+- [x] Check every lesson, app and video link (`npm run check-links`, and on GitHub when lessons change)
+- [ ] Run the link check weekly: needs `check-links.yml` on `main`, because GitHub only runs schedules from the default branch
+- [ ] AI feedback and questions
 - [ ] Later, with partners: vocational skills learned in person, where people upload certificates and work to show employers
 
 ## Starting points and password reset

@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "check-links": "tsx scripts/check-links.mts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
@@ -36,6 +37,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.18",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }

@@ -1,10 +1,12 @@
+import { computerPaths } from "./catalogue-computer";
 import { creativePaths } from "./catalogue-creative";
 import { techPaths } from "./catalogue-tech";
 import type { LearnStep, SkillPath } from "./schema";
+import { videosFor } from "./videos";
 
 /**
  * The skill paths. Links were taken from each provider's own pages in December 2026. When adding a path, open
- * every link first, use free lessons only, and never let AI write one: it can invent pages that don't exist.
+ * every link first, use free lessons only, run `npm run check-links`, and never let AI write one: it can invent pages that don't exist.
  * Step ids are saved with people's progress, so don't rename them.
  */
 
@@ -316,6 +318,7 @@ const written: SkillPath[] = [
   },
   ...techPaths,
   ...creativePaths,
+  ...computerPaths,
 ];
 
 /** Turn the options round so that the right answer isn't usually the first one. */
@@ -326,6 +329,9 @@ function turned(step: LearnStep, i: number): LearnStep {
   return { ...step, check: { ...step.check, options: options.map((_, n) => options[(n - by + options.length) % options.length]), answer: by } };
 }
 
-export const skillPaths: SkillPath[] = written.map((p) => ({ ...p, steps: p.steps.map(turned) }));
+export const skillPaths: SkillPath[] = written.map((p) => ({
+  ...p,
+  steps: p.steps.map(turned).map((s) => ({ ...s, videos: videosFor(p.id, s.id).filter((v) => v.url !== s.resource.url) })),
+}));
 
 export const findSkillPath = (id: string) => skillPaths.find((p) => p.id === id) ?? null;

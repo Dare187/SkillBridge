@@ -7,7 +7,7 @@ import type { ProfileRow } from "@/lib/db/schema";
 import { findSkillPath, skillPaths } from "@/lib/learn/catalogue";
 import { currentStep, planDays, type StepDays } from "@/lib/learn/plan";
 import { findTrack, tracks, trackForCareer, trackSkills, type Track } from "@/lib/learn/tracks";
-import { learningSchema, minutesOptions, STANDARD_MINUTES, type Learning, type LearnStep, type MinutesPerDay, type SkillPath, type StepDone, type StepProofInput } from "@/lib/learn/schema";
+import { learningSchema, minutesOptions, STANDARD_MINUTES, type Learning, type LearnStep, type MinutesPerDay, type SkillPath, type StepDone, type StepProofInput, type Video } from "@/lib/learn/schema";
 import { latestCareers } from "./careers-service";
 
 export class LearnError extends Error {
@@ -42,7 +42,8 @@ export type StepView = Pick<LearnStep, "id" | "title" | "minutes"> & {
   days: StepDays;
   state: "done" | "current" | "locked";
   /** Left out while a step is locked. */
-  open?: Pick<LearnStep, "resource" | "task" | "proof"> & { question: string; options: string[] };
+  open?: Pick<LearnStep, "resource" | "task" | "proof"> & {
+    videos: Video[]; question: string; options: string[] };
   sent?: StepDone;
 };
 
@@ -119,7 +120,7 @@ export async function learnPath(row: ProfileRow | null, skillId: string): Promis
         minutes: s.minutes,
         days: days[i],
         state,
-        ...(state === "locked" ? {} : { open: { resource: s.resource, task: s.task, proof: s.proof, question: s.check.question, options: s.check.options } }),
+        ...(state === "locked" ? {} : { open: { resource: s.resource, videos: s.videos ?? [], task: s.task, proof: s.proof, question: s.check.question, options: s.check.options } }),
         ...(sent ? { sent } : {}),
       };
     }),

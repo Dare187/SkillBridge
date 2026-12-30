@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { skillPaths } from "./catalogue";
 import { currentStep, planDays } from "./plan";
 import { minutesOptions } from "./schema";
+import { clock, videoLink } from "./video-link";
+import { stepsWithParts } from "./videos";
 import { trackForCareer, tracks, trackSkills } from "./tracks";
 
 describe("planDays", () => {
@@ -27,7 +29,7 @@ describe("skill paths", () => {
     }
   });
   it("have unique ids, https links from known providers and answerable questions", () => {
-    const hosts = ["www.canva.com", "support.google.com", "developer.mozilla.org", "www.youtube.com", "sheets.google.com", "docs.github.com", "github.com", "www.py4e.com", "www.python.org", "sqlbolt.com", "academy.hubspot.com", "developers.google.com", "docs.google.com", "calendar.google.com", "www.capcut.com", "www.google.com"];
+    const hosts = ["www.canva.com", "support.google.com", "developer.mozilla.org", "www.youtube.com", "sheets.google.com", "docs.github.com", "github.com", "www.py4e.com", "www.python.org", "sqlbolt.com", "academy.hubspot.com", "developers.google.com", "docs.google.com", "calendar.google.com", "www.capcut.com", "www.google.com", "help.figma.com", "www.figma.com", "nodejs.org", "react.dev", "docs.expo.dev", "expo.dev", "www.netacad.com", "www.cisa.gov", "owasp.org"];
     expect(new Set(skillPaths.map((p) => p.id)).size).toBe(skillPaths.length);
     for (const p of skillPaths) {
       expect(new Set(p.steps.map((s) => s.id)).size).toBe(p.steps.length);
@@ -62,11 +64,48 @@ describe("skill sets", () => {
     expect(trackForCareer("Content writer")?.id).toBe("content-writing");
     expect(trackForCareer("Administrative assistant")?.id).toBe("virtual-assistance");
     expect(trackForCareer("Bookkeeping assistant")?.id).toBe("data-analysis");
+    expect(trackForCareer("UI/UX designer")?.id).toBe("ui-ux-design");
+    expect(trackForCareer("Web designer")?.id).toBe("ui-ux-design");
+    expect(trackForCareer("Backend developer")?.id).toBe("backend-development");
+    expect(trackForCareer("Back-end engineer")?.id).toBe("backend-development");
+    expect(trackForCareer("Mobile app developer")?.id).toBe("mobile-app-development");
+    expect(trackForCareer("Cybersecurity analyst")?.id).toBe("cybersecurity-basics");
+    expect(trackForCareer("IT support technician")?.id).toBe("it-support");
+    expect(trackForCareer("Python developer")?.id).toBe("python-programming");
     expect(trackForCareer("Event coordinator assistant")).toBeNull();
     expect(trackForCareer("Sales assistant")).toBeNull();
   });
   it("don't put the right answer first most of the time", () => {
     const steps = skillPaths.flatMap((p) => p.steps);
     expect(steps.filter((s) => s.check.answer === 0).length / steps.length).toBeLessThan(0.5);
+  });
+});
+
+describe("videos", () => {
+  it("are on YouTube, with a title and channel, for every step", () => {
+    for (const p of skillPaths) {
+      for (const s of p.steps) {
+        const watching = [...(s.videos ?? []), ...(s.resource.kind === "video" ? [s.resource] : [])];
+        expect(watching.length, `${p.id}/${s.id}`).toBeGreaterThan(0);
+        expect(new Set(watching.map((v) => v.url)).size).toBe(watching.length);
+        for (const v of s.videos ?? []) {
+          expect(v.url).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/);
+          expect(v.title.length).toBeGreaterThan(3);
+          expect(v.channel.length).toBeGreaterThan(1);
+        }
+      }
+    }
+  });
+
+  it("only point at steps that exist", () => {
+    const steps = skillPaths.flatMap((p) => p.steps.map((s) => `${p.id}/${s.id}`));
+    for (const step of stepsWithParts) expect(steps).toContain(step);
+  });
+
+  it("open at the part that teaches the step", () => {
+    const v = { title: "t", channel: "c", url: "https://www.youtube.com/watch?v=abcdefghijk" };
+    expect(videoLink(v)).toBe(v.url);
+    expect(videoLink({ ...v, start: 90 })).toBe(`${v.url}&t=90s`);
+    expect([clock(65), clock(3725)]).toEqual(["1:05", "1:02:05"]);
   });
 });

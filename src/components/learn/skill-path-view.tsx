@@ -1,11 +1,12 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, ExternalLink, Lock } from "lucide-react";
+import { ArrowLeft, Check, CirclePlay, ExternalLink, Lock } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { daysLabel } from "@/lib/learn/plan";
-import { NOTE_MAX, NOTE_MIN, type MinutesPerDay } from "@/lib/learn/schema";
+import { NOTE_MAX, NOTE_MIN, type MinutesPerDay, type Video } from "@/lib/learn/schema";
+import { clock, videoLink } from "@/lib/learn/video-link";
 import type { PathView, StepView } from "@/lib/server/learn-service";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Card, Eyebrow } from "@/components/ui/card";
@@ -198,6 +199,7 @@ function Step({ step, n, skillId, canAddLink, onSent }: { step: StepView; n: num
             <a href={open.resource.url} target="_blank" rel="noreferrer" data-testid="open-lesson" className={cn(buttonClasses({ variant: "accent" }), "mt-4")}>
               Open the {open.resource.kind} <ExternalLink aria-label="(opens in a new tab)" />
             </a>
+            <VideoList videos={open.videos} />
           </section>
           <section>
             <Eyebrow>2. Do</Eyebrow>
@@ -207,6 +209,33 @@ function Step({ step, n, skillId, canAddLink, onSent }: { step: StepView; n: num
         </div>
       </Card>
     </li>
+  );
+}
+
+/** Videos that teach the same thing, for people who'd rather watch and follow along. */
+function VideoList({ videos }: { videos: Video[] }) {
+  if (!videos.length) return null;
+  return (
+    <div className="mt-5" data-testid="videos">
+      <p className="text-sm font-semibold text-espresso">Or learn it on YouTube</p>
+      <ul className="mt-2 space-y-2">
+        {videos.map((v) => (
+          <li key={v.url + (v.start ?? "")}>
+            <a href={videoLink(v)} target="_blank" rel="noreferrer" className="flex min-h-11 items-start gap-3 rounded-[var(--radius-control)] border border-line bg-paper px-4 py-3 text-sm hover:border-terracotta">
+              <CirclePlay className="mt-0.5 size-5 shrink-0 text-terracotta-700" aria-hidden />
+              <span className="min-w-0">
+                <span className="block break-words font-medium text-espresso">{v.title}</span>
+                <span className="block text-muted">
+                  {v.channel}
+                  {v.start ? ` · this step starts at ${clock(v.start)}` : ""}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
