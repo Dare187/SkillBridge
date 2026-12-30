@@ -119,6 +119,15 @@ const MIGRATIONS: string[][] = [
      )`,
     `CREATE INDEX IF NOT EXISTS password_resets_user ON password_resets (user_id)`,
   ],
+  // Skills people ask for.
+  [
+    `CREATE TABLE IF NOT EXISTS skill_requests (
+       profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+       skill TEXT NOT NULL,
+       created_at TEXT NOT NULL,
+       PRIMARY KEY (profile_id, skill)
+     )`,
+  ],
 ];
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;

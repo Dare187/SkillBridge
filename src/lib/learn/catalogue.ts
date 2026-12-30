@@ -1,3 +1,4 @@
+import { creativePaths } from "./catalogue-creative";
 import { techPaths } from "./catalogue-tech";
 import type { LearnStep, SkillPath } from "./schema";
 
@@ -314,6 +315,7 @@ const written: SkillPath[] = [
     ],
   },
   ...techPaths,
+  ...creativePaths,
 ];
 
 /** Turn the options round so that the right answer isn't usually the first one. */

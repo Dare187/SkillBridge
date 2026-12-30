@@ -80,6 +80,7 @@ AI runs only on the server (`src/lib/ai/client.ts`, `src/lib/server/skills-servi
   `SKILLBRIDGE_BASE_URL`. Add `<SKILLBRIDGE_BASE_URL>/api/auth/google/callback` to the client's authorised
   redirect URIs. Without these, the Google button is simply hidden.
 - After signing up or in, `/start` offers three ways in: Discover (find your skills), Build (roadmaps) and Become (opportunities).
+- `/owner/requests` lists the skills people asked for, with counts. Set `OWNER_EMAILS` to the owner's account email, after creating that account.
 - "Forgot your password?" emails a link that works once, for an hour. It needs `SMTP_USER` and `SMTP_PASS` (for Gmail, an
   app password). Links use the branch address on Vercel previews, otherwise `SKILLBRIDGE_BASE_URL` or the Vercel production address.
 - If someone can't get the email, the site owner can make a link: `node --env-file=.env.local scripts/reset-link.mjs <email> <site address>`

@@ -1,4 +1,5 @@
-import type { LearnStep, SkillPath } from "./schema";
+import type { SkillPath } from "./schema";
+import { from } from "./step";
 
 /** More tech skill paths. The rules at the top of catalogue.ts apply here too. */
 
@@ -10,20 +11,6 @@ const sql = (slug: string) => `https://sqlbolt.com/lesson/${slug}`;
 const social = (slug: string) => `https://www.canva.com/design-school/courses/social-media-mastery/view/${slug}/${slug}`;
 
 const playground = { name: "MDN Playground", url: "https://developer.mozilla.org/en-US/play", note: "Write code and see the result beside it, in your browser." };
-
-type Check = [question: string, options: string[], answer: number, why: string];
-/** One step: id, title, minutes, [lesson title, link], task, proof, quick question. */
-const from =
-  (provider: string) =>
-  (id: string, title: string, minutes: number, [lesson, url, note]: [string, string, string?], task: string, proof: string, [question, options, answer, why]: Check): LearnStep => ({
-    id,
-    title,
-    minutes,
-    resource: { title: lesson, provider, kind: "lesson", url, ...(note ? { note } : {}) },
-    task,
-    proof,
-    check: { question, options, answer, why },
-  });
 
 const mdn = from("MDN Web Docs");
 const gh = from("GitHub Docs");
