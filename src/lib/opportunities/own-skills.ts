@@ -31,6 +31,9 @@ export const ownSkillsSchema = z.object({
 export const skillFromPath: Record<string, (typeof ownSkills)[number]> = {
   "web-pages": "Web development",
   javascript: "JavaScript",
+  react: "Web development",
+  "node-backend": "Web development",
+  "mobile-apps": "Programming",
   python: "Programming",
   sql: "Data analysis",
   "google-sheets": "Spreadsheets",

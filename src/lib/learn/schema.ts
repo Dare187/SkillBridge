@@ -6,6 +6,9 @@ import { z } from "zod";
  * The number of days isn't fixed: it depends on the skill and on the time the person has each day.
  */
 
+/** A YouTube video or playlist. Title and channel are checked against YouTube by scripts/check-links.mts. */
+export type Video = { title: string; channel: string; url: string; /** Seconds in, when one part teaches the step. */ start?: number };
+
 export type LearnStep = {
   id: string;
   title: string;
@@ -13,6 +16,8 @@ export type LearnStep = {
   minutes: number;
   /** Exactly where to go. Only links a person has checked; never written by AI. */
   resource: { title: string; provider: string; kind: "video" | "lesson"; url: string; note?: string };
+  /** Another way to learn the step: the part of a video that teaches it, then courses for the whole skill. */
+  videos?: Video[];
   /** What to do after the lesson. */
   task: string;
   /** What to send in. */
