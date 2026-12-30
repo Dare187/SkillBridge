@@ -3,8 +3,8 @@ import type { SkillPath } from "./schema";
 
 /**
  * Skill sets: what a roadmap is built from. Each is a list of skill paths in the order to learn them, so the
- * standard number of days comes from the lessons themselves, not from a fixed 90. Only tech skills that can be
- * learned online for now. Finished steps belong to the skill, so two skill sets that share one share its progress.
+ * standard number of days comes from the lessons themselves, not from a fixed 90. Only skills that can be
+ * learned and done online for now. Finished steps belong to the skill, so two skill sets that share one share its progress.
  */
 export type Track = {
   id: string;
@@ -35,7 +35,52 @@ export const tracks: Track[] = [
     outcome: "A set of designed posts, a one-month plan and a sheet to track results.",
     devices: "Phone, tablet or computer.",
     skills: ["social-media-design", "social-media-strategy", "google-sheets"],
-    careers: /\b(social media|digital market|marketing|content|graphic design|community manager)/i,
+    careers: /\b(social media|community manager|content creator)/i,
+  },
+  {
+    id: "graphic-design",
+    name: "Graphic design",
+    summary: "Design logos, flyers and posts that look professional.",
+    outcome: "A small portfolio: a logo with its guidelines, a flyer and a set of matching posts.",
+    devices: "Phone, tablet or computer.",
+    skills: ["graphic-design", "logo-design", "social-media-design"],
+    careers: /\b(graphic|visual design|brand design|logo|design assistant|illustrat)/i,
+  },
+  {
+    id: "video-editing",
+    name: "Video editing",
+    summary: "Film on a phone and edit videos people finish watching.",
+    outcome: "Three finished videos and a plan for posting them.",
+    devices: "Phone, tablet or computer.",
+    skills: ["video-editing", "social-media-strategy"],
+    careers: /\b(video|film|multimedia|vlog)/i,
+  },
+  {
+    id: "digital-marketing",
+    name: "Digital marketing",
+    summary: "Help a business get found and win customers online.",
+    outcome: "A marketing plan, a set of emails and a search check for a real business.",
+    devices: "Phone, tablet or computer.",
+    skills: ["digital-marketing", "seo", "social-media-strategy"],
+    careers: /\b(marketing|marketer|seo|advertis|growth)/i,
+  },
+  {
+    id: "content-writing",
+    name: "Content writing",
+    summary: "Write clear articles that people and search engines understand.",
+    outcome: "Three edited articles you can show to a client.",
+    devices: "Phone, tablet or computer. Typing is easier with a keyboard.",
+    skills: ["clear-writing", "seo", "content-writing"],
+    careers: /\b(writer|writing|copywrit|content|blog|journalis|editor|editorial)/i,
+  },
+  {
+    id: "virtual-assistance",
+    name: "Virtual assistance",
+    summary: "Run email, calendars and records for a busy person, from anywhere.",
+    outcome: "A sample workspace with a calendar, form, documents and tracker you can show to a client.",
+    devices: "Phone, tablet or computer. Most clients expect a computer in the end.",
+    skills: ["online-admin", "clear-writing", "google-sheets"],
+    careers: /\b(virtual assist|admin|office|executive assistant|personal assistant|secretar|receptionist)/i,
   },
   {
     id: "python-programming",

@@ -7,6 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/status";
 import { ProgressBar } from "./progress-bar";
+import { RequestSkill } from "./request-skill";
 
 export function SkillPicker() {
   const [paths, setPaths] = useState<PathCard[] | null>(null);
@@ -29,6 +30,7 @@ export function SkillPicker() {
   if (!paths) return <LoadingState message="Loading skills…" />;
 
   return (
+    <>
     <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
       {paths.map((p) => {
         const finished = p.started && p.done === p.steps;
@@ -60,5 +62,7 @@ export function SkillPicker() {
         );
       })}
     </ul>
+    <RequestSkill />
+    </>
   );
 }

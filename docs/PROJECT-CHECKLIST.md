@@ -145,13 +145,15 @@ There are no real GitHub or Google app credentials in this environment. The conn
 
 These replace the 90-day roadmap in section 5. The AI roadmap code (`src/lib/roadmap`, `roadmap-service.ts`) is still there but no page uses it.
 
-- [x] Choose a tech skill set: web development, social media management, Python programming or data analysis (`src/lib/learn/tracks.ts`)
+- [x] Choose a tech skill set: web development, social media management, graphic design, video editing, digital marketing, content writing, virtual assistance, Python programming or data analysis (`src/lib/learn/tracks.ts`)
 - [x] Each has its own standard number of days, worked out from its lessons at 1 hour a day. People can choose 30 minutes or 2 hours instead
 - [x] Skills run in order; each step opens one exact lesson (`src/lib/learn/catalogue.ts`, `catalogue-tech.ts`; links are never written by AI)
 - [x] The next step opens after a write-up and a correct quick question. Self-reported, never called verified
 - [x] "Choose this career" opens the matching skill set, or says there isn't one yet
 - [x] One skill can be learned on its own (`/learn`)
-- [ ] More skill sets; a regular check for broken links; AI feedback and questions
+- [x] "Request this skill" saves what people want. The owner sees the counts at `/owner/requests` (set `OWNER_EMAILS`)
+- [ ] Computer skill sets: UI/UX design, backend development, mobile apps, cybersecurity basics, IT support
+- [ ] A regular check for broken links; AI feedback and questions
 - [ ] Later, with partners: vocational skills learned in person, where people upload certificates and work to show employers
 
 ## Starting points and password reset
@@ -159,7 +161,7 @@ These replace the 90-day roadmap in section 5. The AI roadmap code (`src/lib/roa
 - [x] After signing up or in: Discover, Build or Become (`/start`), in any order
 - [x] Become works without Discover: pick the skills you have and your age range, and see matches. Finished roadmap skills count too
 - [x] "Forgot your password?": a link by email that works once, for an hour, and signs out every browser
-- [ ] Set `SMTP_USER` and `SMTP_PASS` on Vercel so that reset emails are sent
+- [x] `SMTP_USER` and `SMTP_PASS` set on Vercel, and a reset email tested
 - [ ] Real opportunities: every listing is still a sample
 
 ## 11–12

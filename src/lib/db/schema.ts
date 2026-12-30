@@ -1,4 +1,4 @@
-import { customType, integer, jsonb, pgTable, text } from "drizzle-orm/pg-core";
+import { customType, integer, jsonb, pgTable, text, primaryKey } from "drizzle-orm/pg-core";
 
 /** Raw file bytes. Uploads are kept in the database so the app needs no separate file storage. */
 const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
@@ -127,6 +127,20 @@ export const passwordResets = pgTable("password_resets", {
   createdAt: text("created_at").notNull(),
   expiresAt: text("expires_at").notNull(),
 });
+
+/** Skills people asked for that SkillBridge can't teach yet. One row per person and skill. */
+export const skillRequests = pgTable(
+  "skill_requests",
+  {
+    profileId: text("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    /** Lower-cased with single spaces, so the same skill counts together. */
+    skill: text("skill").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.profileId, t.skill] })],
+);
 
 /** Signed-in browsers. Only a SHA-256 of the cookie's random token is stored. */
 export const authSessions = pgTable("auth_sessions", {

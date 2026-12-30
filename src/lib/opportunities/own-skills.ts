@@ -10,6 +10,7 @@ export const ownSkills = [
   "Spreadsheets",
   "Graphic design",
   "Social media",
+  "Digital marketing",
   "Content creation",
   "Video editing",
   "Photography",
@@ -35,4 +36,9 @@ export const skillFromPath: Record<string, (typeof ownSkills)[number]> = {
   "google-sheets": "Spreadsheets",
   "social-media-design": "Graphic design",
   "social-media-strategy": "Social media",
+  "graphic-design": "Graphic design",
+  "video-editing": "Video editing",
+  "digital-marketing": "Digital marketing",
+  "clear-writing": "Writing",
+  "content-writing": "Content creation",
 };

@@ -8,6 +8,7 @@ import { daysLabel } from "@/lib/learn/plan";
 import { STANDARD_MINUTES, type MinutesPerDay } from "@/lib/learn/schema";
 import type { LearnRoadmap, TrackCard } from "@/lib/server/learn-service";
 import { ProgressBar } from "@/components/learn/progress-bar";
+import { RequestSkill } from "@/components/learn/request-skill";
 import { TimePicker } from "@/components/learn/time-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -76,7 +77,7 @@ export function SkillRoadmap() {
               </>
             ) : (
               <>
-                We don&rsquo;t have a roadmap for <strong className="font-semibold">{career.title}</strong> yet. These are the tech skill sets you can start now.
+                We don&rsquo;t have a roadmap for <strong className="font-semibold">{career.title}</strong> yet. Ask for it below, or start one of these now.
               </>
             )}
           </Notice>
@@ -123,6 +124,7 @@ export function SkillRoadmap() {
             See every skill
           </Link>
         </p>
+        <RequestSkill initial={career && !match ? career.title : ""} />
       </div>
     );
   }
