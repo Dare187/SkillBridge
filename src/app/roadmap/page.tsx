@@ -2,19 +2,19 @@ import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { JourneyProgress } from "@/components/journey/journey-progress";
 import { PageIntro } from "@/components/layout/page-intro";
-import { RoadmapView } from "@/components/roadmap/roadmap-view";
+import { SkillRoadmap } from "@/components/roadmap/skill-roadmap";
 
-export const metadata: Metadata = { title: "Your 90-day roadmap" };
+export const metadata: Metadata = { title: "Your roadmap" };
 
 export default function RoadmapPage() {
   return (
     <Container className="py-12 sm:py-16">
       <JourneyProgress current="roadmap" />
-      <PageIntro eyebrow="90-day roadmap" title="Ninety days, one step at a time.">
-        Learn, build, then get ready. Tick off tasks as you go. Your progress saves automatically.
+      <PageIntro eyebrow="My roadmap" title="Learn a tech skill, one step at a time.">
+        Each skill set has its own number of days. We send you straight to every lesson.
       </PageIntro>
       <div className="mt-10">
-        <RoadmapView />
+        <SkillRoadmap />
       </div>
     </Container>
   );

@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Roadmap } from "@/lib/roadmap/schema";
 import { catalogue } from "@/lib/opportunities/catalogue";
-import { briefly, COMPLETION_NOTE, completionLabel, completionSteps, dashboardOpportunity, encouragement, roadmapFocus } from "./summary";
-
-const task = (id: string) => ({ id, title: `Task ${id}`, detail: "Some detail here.", kind: "learn" as const, hours: 2, skill: "Sales", skillKind: "gap" as const, output: "A note" });
-const roadmap: Roadmap = {
-  intro: "A plan for ninety days.",
-  phases: [
-    { phase: "learn", goal: "Learn the basics well.", milestone: "Basics are learned.", successIndicators: [], weeks: [{ week: 1, focus: "Start", tasks: [task("a"), task("b")] }, { week: 2, focus: "Go", tasks: [task("c")] }] },
-    { phase: "build", goal: "Build something real.", milestone: "Something is built.", successIndicators: [], weeks: [{ week: 5, focus: "Make", tasks: [task("d")] }, { week: 6, focus: "Make", tasks: [task("e")] }] },
-    { phase: "ready", goal: "Get ready to apply.", milestone: "Ready to apply now.", successIndicators: [], weeks: [{ week: 9, focus: "Show", tasks: [task("f")] }, { week: 10, focus: "Apply", tasks: [task("g")] }] },
-  ],
-};
+import { briefly, COMPLETION_NOTE, completionLabel, completionSteps, dashboardOpportunity, encouragement } from "./summary";
 
 const empty = { hasBasics: false, activities: 0, preferences: false, skills: 0, confirmed: 0, careers: false, roadmap: false, projectsStarted: 0 };
 
@@ -25,20 +14,6 @@ describe("completionSteps", () => {
   it("marks only what the person has actually done", () => {
     const steps = completionSteps({ ...empty, hasBasics: true, activities: 3, skills: 5 });
     expect(steps.filter((s) => s.done).map((s) => s.id)).toEqual(["basics", "activities", "skills"]);
-  });
-});
-
-describe("roadmapFocus", () => {
-  it("starts in the learn phase with the first task", () => {
-    expect(roadmapFocus(roadmap, [])).toMatchObject({ phase: { id: "learn" }, nextTask: { id: "a", week: 1 } });
-  });
-
-  it("moves to the phase of the first unticked task", () => {
-    expect(roadmapFocus(roadmap, ["a", "b", "c"])).toMatchObject({ phase: { id: "build", days: "Days 31–60" }, nextTask: { id: "d", week: 5 } });
-  });
-
-  it("has no next task once everything is ticked", () => {
-    expect(roadmapFocus(roadmap, ["a", "b", "c", "d", "e", "f", "g"])).toEqual({ phase: null, nextTask: null });
   });
 });
 

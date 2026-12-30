@@ -13,7 +13,7 @@ import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
 import { DifficultyBadge, SuitabilityScore } from "@/components/careers/career-details";
 import { TraitProfileSection } from "@/components/insights/trait-profile";
-import { RoadmapTable } from "@/components/roadmap/roadmap-table";
+import { daysLabel } from "@/lib/learn/plan";
 
 const typeLabel = { demonstrated: "Shown", "self-reported": "Self-reported", inferred: "Possible" } as const;
 const missingInfo = {
@@ -80,7 +80,7 @@ export function ReportView() {
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <nav aria-label="Report sections" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-terracotta-700">
-          {["Profile", "Work style", "Strengths", "Careers", "Gaps", "Future of work", "Roadmaps", "Start here", "Next steps"].map((t, i) => (
+          {["Profile", "Work style", "Strengths", "Careers", "Gaps", "Future of work", "Roadmap", "Start here", "Next steps"].map((t, i) => (
             <a key={t} href={`#s${i + 1}`} className="hover:underline">
               {i + 1}. {t}
             </a>
@@ -332,25 +332,31 @@ export function ReportView() {
         <p className="mt-4 text-xs text-muted">AI is changing how this work is done. These are informed views, not predictions.</p>
       </Section>
 
-      <Section n={7} id="s7" title="90-day roadmaps">
-        <div className="space-y-8">
-          {report.roadmaps.map((r) => (
-            <div key={r.pathId}>
-              <h3 className="font-semibold text-espresso">{r.pathTitle}</h3>
-              {r.roadmap ? (
-                <>
-                  <p className="mb-3 text-xs text-muted">{r.roadmap.hoursPerWeek} hours a week</p>
-                  <RoadmapTable roadmap={r.roadmap.roadmap} />
-                </>
-              ) : (
-                <p className="mt-1 text-sm text-muted">
-                  Not made yet. <a href="/roadmap" className="text-terracotta-700 underline print:no-underline">Make this roadmap</a>
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-        <p className="mt-4 text-xs text-muted">Ninety days builds a credible start, not expertise.</p>
+      <Section n={7} id="s7" title="Your roadmap">
+        {report.roadmap ? (
+          <>
+            <h3 className="font-semibold text-espresso">{report.roadmap.name}</h3>
+            <p className="mt-1 text-sm text-muted">
+              {report.roadmap.totalDays} days at {report.roadmap.minutesPerDay} minutes a day · {report.roadmap.done} of {report.roadmap.steps} steps completed
+            </p>
+            <ol className="mt-4 space-y-3 text-sm">
+              {report.roadmap.skills.map((s) => (
+                <li key={s.id} className="rounded-[var(--radius-control)] border border-line bg-paper px-4 py-3">
+                  <p className="font-semibold text-espresso">{s.name}</p>
+                  <p className="text-muted">
+                    {daysLabel(s.days)} · {s.done} of {s.steps} steps completed
+                  </p>
+                  <p className="mt-1 text-espresso-700">{s.outcome}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 text-xs text-muted">Completed steps are self-reported. This is a solid start, not expertise.</p>
+          </>
+        ) : (
+          <p className="text-sm text-muted">
+            Not chosen yet. <a href="/roadmap" className="text-terracotta-700 underline print:no-underline">Choose a skill set</a>
+          </p>
+        )}
       </Section>
 
       <Section n={8} id="s8" title="Recommended starting point">

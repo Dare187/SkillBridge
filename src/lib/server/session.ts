@@ -71,7 +71,7 @@ export async function getOrCreateProfile() {
   if (await currentUser()) throw new Error("Signed-in account has no profile");
 
   const now = new Date().toISOString();
-  const row = { id: randomUUID(), createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null, savedOpportunities: null };
+  const row = { id: randomUUID(), createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null, savedOpportunities: null, learning: null };
   await (await getDb()).insert(schema.profiles).values(row);
 
   (await cookies()).set(COOKIE, row.id, {
@@ -111,7 +111,7 @@ export async function startDemoProfile(values: Partial<Omit<typeof schema.profil
   }
 
   const now = new Date().toISOString();
-  const row = { id: randomUUID(), createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null, savedOpportunities: null, ...values };
+  const row = { id: randomUUID(), createdAt: now, updatedAt: now, experience: null, preferenceAnswers: null, preferenceResult: null, activities: null, links: null, skillReview: null, about: null, roadmapProgress: null, projectProof: null, savedOpportunities: null, learning: null, ...values };
   await db.insert(schema.profiles).values(row);
 
   const secure = process.env.NODE_ENV === "production";

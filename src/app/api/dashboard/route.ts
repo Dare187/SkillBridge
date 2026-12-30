@@ -7,8 +7,8 @@ import { latestCareers } from "@/lib/server/careers-service";
 import { opportunitiesFor } from "@/lib/server/opportunities-service";
 import { profileAbout } from "@/lib/server/profile-view";
 import { latestProjects, proofFor } from "@/lib/server/proof-service";
-import { roadmapProgress, roadmapsByPath, roadmapSummaries } from "@/lib/server/roadmap-service";
-import { briefly, completionSteps, dashboardOpportunity, encouragement, roadmapFocus } from "@/lib/dashboard/summary";
+import { learnRoadmap } from "@/lib/server/learn-service";
+import { briefly, completionSteps, dashboardOpportunity, encouragement } from "@/lib/dashboard/summary";
 import { typeInfo } from "@/lib/opportunities/catalogue";
 import { findProfile } from "@/lib/server/session";
 import { latestSkillAnalysis, skillReview } from "@/lib/server/skills-service";
@@ -21,10 +21,9 @@ export async function GET() {
   if (!row) return NextResponse.json({ started: false, mode: aiMode() });
 
   const activities = activityAnswersSchema.safeParse(row.activities ?? emptyActivityAnswers());
-  const [analysis, careers, roadmaps, projects, opportunities] = await Promise.all([
+  const [analysis, careers, projects, opportunities] = await Promise.all([
     latestSkillAnalysis(row.id),
     latestCareers(row.id),
-    roadmapsByPath(row.id),
     latestProjects(row.id),
     opportunitiesFor(row),
   ]);
@@ -32,7 +31,7 @@ export async function GET() {
   const proof = await proofFor(row, projects);
   const proofEntries = Object.values(proof);
   const prefs = row.preferenceResult as PreferenceResult | null;
-  const roadmap = roadmapSummaries(row, roadmaps);
+  const roadmap = learnRoadmap(row);
 
   const counts = {
     activities: activities.success ? activityCount(activities.data) : 0,
@@ -55,7 +54,7 @@ export async function GET() {
     skills: skills.length,
     confirmed: counts.skillsConfirmed,
     careers: !!careers,
-    roadmap: roadmap[0] ?? null,
+    roadmap: roadmap ? { total: roadmap.steps, done: roadmap.done } : null,
     projectsStarted: counts.projectsActive + counts.projectsDone,
   });
 
@@ -66,11 +65,9 @@ export async function GET() {
     skills: skills.length,
     confirmed: counts.skillsConfirmed,
     careers: !!careers,
-    roadmap: roadmaps.length > 0,
+    roadmap: !!roadmap,
     projectsStarted: counts.projectsActive + counts.projectsDone,
   };
-  const current = roadmaps[0] ?? null;
-  const focus = current ? roadmapFocus(current.roadmap, roadmapProgress(row, current)?.done ?? []) : null;
 
   return NextResponse.json({
     started: true,
@@ -84,10 +81,9 @@ export async function GET() {
       : null,
     careersMode: careers?.mode ?? null,
     roadmap,
-    roadmapFocus: focus,
     next,
     completion: completionSteps(journey),
-    encouragement: encouragement({ ...journey, roadmapDone: !!roadmap[0] && roadmap[0].done >= roadmap[0].total }),
+    encouragement: encouragement({ ...journey, roadmapDone: !!roadmap && !roadmap.now }),
     projects: (projects?.projects.projects ?? []).map((p) => ({ id: p.id, title: p.title, level: p.level, hours: p.hours, status: proof[p.id]?.status ?? "not-started" })),
     opportunities: opportunities.items.slice(0, 3).map((o) => dashboardOpportunity(o, typeInfo[o.type].label)),
   });
@@ -111,8 +107,8 @@ function nextAction(s: NextInput): { title: string; detail: string; href: string
   if (!s.skills) return { title: "Discover your skills", detail: "See exactly what we'll look at, then find the skills in it, each with evidence.", href: "/skills", cta: "Discover my skills" };
   if (!s.confirmed) return { title: "Review your skills", detail: "Confirm, edit or remove each skill so your profile is accurate.", href: "/skills", cta: "Review skills" };
   if (!s.careers) return { title: "See where your skills can take you", detail: "Two or three career paths built on your skills, with the evidence behind each.", href: "/careers", cta: "See career paths" };
-  if (!s.roadmap) return { title: "Make your roadmap", detail: "A 90-day plan to learn, build and demonstrate.", href: "/roadmap", cta: "Make my roadmap" };
+  if (!s.roadmap) return { title: "Choose your roadmap", detail: "Pick a tech skill set and follow it step by step, with direct links to each lesson.", href: "/roadmap", cta: "Choose a skill set" };
   if (!s.projectsStarted) return { title: "Start a proof-of-work project", detail: "A small real project gives employers something to look at.", href: "/proof-of-work", cta: "See projects" };
-  if (s.roadmap.done < s.roadmap.total) return { title: "Keep going with your roadmap", detail: `${s.roadmap.done} of ${s.roadmap.total} tasks done.`, href: "/roadmap", cta: "Open roadmap" };
+  if (s.roadmap.done < s.roadmap.total) return { title: "Keep going with your roadmap", detail: `${s.roadmap.done} of ${s.roadmap.total} steps completed.`, href: "/roadmap", cta: "Open roadmap" };
   return { title: "Look at opportunities", detail: "Sample listings matched to your skills and paths.", href: "/opportunities", cta: "See opportunities" };
 }

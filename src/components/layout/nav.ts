@@ -13,7 +13,7 @@ export const appNav: Array<{ href: string; label: string; short: string; icon: L
   { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, match: ["/dashboard", "/report"] },
   { href: "/skills", label: "Discover Skills", short: "Skills", icon: Sparkles, match: ["/skills", "/experience", "/preferences", "/insights"] },
   { href: "/careers", label: "Career Paths", short: "Careers", icon: Compass, match: ["/careers"] },
-  { href: "/roadmap", label: "My Roadmap", short: "Roadmap", icon: Map, match: ["/roadmap"] },
+  { href: "/roadmap", label: "My Roadmap", short: "Roadmap", icon: Map, match: ["/roadmap", "/learn"] },
   { href: "/proof-of-work", label: "Proof of Work", short: "Proof", icon: Hammer, match: ["/proof-of-work"] },
   { href: "/opportunities", label: "Opportunities", short: "Jobs", icon: Briefcase, match: ["/opportunities"] },
   { href: "/profile", label: "My Profile", short: "Profile", icon: UserRound, match: ["/profile"] },

@@ -7,7 +7,7 @@ import { latestCareers } from "@/lib/server/careers-service";
 import { connectionViews } from "@/lib/server/connections";
 import { profileView } from "@/lib/server/profile-view";
 import { completedProjects } from "@/lib/server/proof-service";
-import { latestRoadmap } from "@/lib/server/roadmap-service";
+import { learnRoadmap } from "@/lib/server/learn-service";
 import { findProfile } from "@/lib/server/session";
 import { latestSkillAnalysis, skillReview } from "@/lib/server/skills-service";
 
@@ -18,11 +18,10 @@ import { latestSkillAnalysis, skillReview } from "@/lib/server/skills-service";
 export async function GET() {
   const row = await findProfile();
   if (!row) return NextResponse.json({ started: false });
-  const [view, analysis, careers, roadmap, connections, finished] = await Promise.all([
+  const [view, analysis, careers, connections, finished] = await Promise.all([
     profileView(row),
     latestSkillAnalysis(row.id),
     latestCareers(row.id),
-    latestRoadmap(row.id),
     connectionViews(row.id),
     completedProjects(row),
   ]);
@@ -52,7 +51,7 @@ export async function GET() {
     activities: activityLabels(view.activities),
     interests,
     careers: {
-      chosen: roadmap?.pathTitle ?? null,
+      chosen: learnRoadmap(row)?.name ?? null,
       paths: careers?.careers.paths.map((p) => p.title) ?? [],
     },
     accounts,
