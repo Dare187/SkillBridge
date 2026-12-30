@@ -20,16 +20,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # The weekly run checks the branch that's being worked on.
           ref: ${{ github.event_name == 'schedule' && 'restructure' || '' }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run check-links
-        env:
-          LIST_VIDEOS: "1"

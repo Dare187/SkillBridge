@@ -81,8 +81,15 @@ console.log(report);
 if (process.env.GITHUB_ACTIONS) {
   const { appendFileSync } = await import("node:fs");
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\`\`\`\n${report}\n\`\`\`\n`);
-  const escape = (s: string) => s.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
-  console.log(`::${lines("broken").length ? "error" : "notice"} title=Link check::${escape(report)}`);
-  if (process.env.LIST_VIDEOS) console.log(`::notice title=Videos::${escape(results.filter((r) => isYouTube(r.url)).map((r) => `${r.url} ${r.detail}`).join("\n"))}`);
+  // GitHub cuts notes off at about 4,000 characters and shows ten, so long reports go out in parts.
+  const note = (level: string, title: string, text: string) => {
+    const parts = [""];
+    for (const line of text.split("\n")) {
+      if (parts.at(-1)!.length + line.length > 3500) parts.push("");
+      parts[parts.length - 1] += `${line}\n`;
+    }
+    for (const part of parts) console.log(`::${level} title=${title}::${part.trim().replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
+  };
+  note(lines("broken").length ? "error" : "notice", "Link check", report);
 }
 process.exitCode = lines("broken").length ? 1 : 0;
