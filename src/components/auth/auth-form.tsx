@@ -54,9 +54,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   useEffect(() => {
     api<Me>("/api/auth/me")
-      .then(setMe)
+      .then((m) => {
+        // The landing page's start buttons lead to sign-up: someone already signed in goes straight on.
+        if (mode === "signup" && m.user) window.location.replace(next);
+        else setMe(m);
+      })
       .catch(() => setMe({ user: null, googleEnabled: false }));
-  }, []);
+  }, [mode, next]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

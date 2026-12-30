@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Create your account" };
 
 export default function SignupPage() {
   return (
-    <AuthShell eyebrow="Create your account" title="Keep your progress." intro="Save what you discover here so you can come back to it on any phone or laptop. It's free.">
+    <AuthShell eyebrow="Get started" title="Create your free account." intro="It saves your progress, so you can carry on from any phone or laptop.">
       <AuthForm mode="signup" />
     </AuthShell>
   );

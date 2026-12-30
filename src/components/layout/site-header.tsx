@@ -122,8 +122,8 @@ function MarketingMenu() {
                 ))}
               </ul>
             </nav>
-            <ButtonLink href="/experience" className="mt-4 w-full">
-              Discover My Skills
+            <ButtonLink href="/signup" className="mt-4 w-full">
+              Get started
             </ButtonLink>
           </Container>
         </div>
@@ -155,9 +155,9 @@ export function SiteHeader() {
               </nav>
               <div className="flex items-center gap-2">
                 <AccountButton account={account} />
-                <ButtonLink href="/experience" size="sm">
+                <ButtonLink href="/signup" size="sm">
                   <span className="sm:hidden">Start</span>
-                  <span className="hidden sm:inline">Discover My Skills</span>
+                  <span className="hidden sm:inline">Get started</span>
                 </ButtonLink>
                 <MarketingMenu />
               </div>
