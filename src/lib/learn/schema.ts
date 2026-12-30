@@ -67,6 +67,8 @@ export type StepDone = z.infer<typeof doneSchema>;
 export const learningSchema = z.object({
   track: z.string().nullable().default(null),
   minutesPerDay: minutes.default(60),
+  /** Skills the person says they already have, used to match opportunities. */
+  have: z.array(z.string()).default([]),
   skills: z.record(z.string(), z.object({ startedAt: z.string(), done: z.record(z.string(), doneSchema).default({}) })).default({}),
 });
 export type Learning = z.infer<typeof learningSchema>;

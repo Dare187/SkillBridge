@@ -96,9 +96,9 @@ describe("accounts", () => {
     expect(signupSchema.safeParse({ email: "a@b.co", password: "short" }).success).toBe(false);
     expect(signupSchema.safeParse({ email: "nope", password: "long enough" }).success).toBe(false);
     expect(safeNext("/careers")).toBe("/careers");
-    expect(safeNext("//evil.com")).toBe("/dashboard");
-    expect(safeNext("https://evil.com")).toBe("/dashboard");
-    expect(safeNext("/\\evil.com")).toBe("/dashboard");
-    expect(safeNext("/login")).toBe("/dashboard");
+    expect(safeNext("//evil.com")).toBe("/start");
+    expect(safeNext("https://evil.com")).toBe("/start");
+    expect(safeNext("/\\evil.com")).toBe("/start");
+    expect(safeNext("/login")).toBe("/start");
   });
 });

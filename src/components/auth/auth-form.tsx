@@ -202,8 +202,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
           Anything you&rsquo;ve already done on this device is saved to your new account. We never sell your data, and you can delete your account from My Profile.
         </p>
       ) : (
-        <p className="mt-5 text-xs leading-relaxed text-muted">
-          Forgotten your password? Password reset by email is coming soon. Until then, ask the SkillBridge team for help.
+        <p className="mt-5 text-sm">
+          <Link href="/forgot-password" className="font-semibold text-terracotta-700 underline decoration-terracotta/40 underline-offset-4 hover:decoration-current">
+            Forgot your password?
+          </Link>
         </p>
       )}
 

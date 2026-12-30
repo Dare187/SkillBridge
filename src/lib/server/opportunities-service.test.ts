@@ -48,3 +48,24 @@ describe("opportunities service", () => {
     expect(await setSaved(await row(), "s-bookkeeping", false)).toEqual(["s-sales-assistant"]);
   });
 });
+
+describe("people who already have skills", () => {
+  const NEW = "99999999-9999-4999-8999-999999999998";
+  const fresh = async () => (await db.select().from(schema.profiles).where(eq(schema.profiles.id, NEW)))[0];
+  it("get matches straight away, for their age, without doing the discovery steps", async () => {
+    await db.insert(schema.profiles).values({ id: NEW, createdAt: now, updatedAt: now, about: { ageBand: "18-24" } });
+    expect((await opportunitiesFor(await fresh())).basedOn).toBe("nothing");
+    const { setOwnSkills } = await import("./learn-service");
+    await setOwnSkills(await fresh(), ["Web development", "JavaScript"]);
+    const res = await opportunitiesFor(await fresh());
+    expect(res.basedOn).toBe("skills");
+    expect(res.items.map((o) => o.id)).toContain("s-junior-web-dev");
+    await db.update(schema.profiles).set({ about: { ageBand: "under-16" } }).where(eq(schema.profiles.id, NEW));
+    expect((await opportunitiesFor(await fresh())).items.map((o) => o.type)).not.toContain("job");
+  });
+  it("can pick only skills that at least one listing asks for", async () => {
+    const { ownSkills } = await import("@/lib/opportunities/own-skills");
+    const { matchOpportunities } = await import("@/lib/opportunities/match");
+    for (const s of ownSkills) expect(matchOpportunities({ paths: [], skills: [s], interests: [], ageBand: null }).length, s).toBeGreaterThan(0);
+  });
+});

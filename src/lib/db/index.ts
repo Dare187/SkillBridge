@@ -109,6 +109,16 @@ const MIGRATIONS: string[][] = [
   ],
   // Skill paths: started paths and the proof sent in for each step.
   ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS learning JSONB"],
+  // Password reset links.
+  [
+    `CREATE TABLE IF NOT EXISTS password_resets (
+       token_hash TEXT PRIMARY KEY,
+       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+       created_at TEXT NOT NULL,
+       expires_at TEXT NOT NULL
+     )`,
+    `CREATE INDEX IF NOT EXISTS password_resets_user ON password_resets (user_id)`,
+  ],
 ];
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;

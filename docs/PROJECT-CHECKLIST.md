@@ -154,6 +154,14 @@ These replace the 90-day roadmap in section 5. The AI roadmap code (`src/lib/roa
 - [ ] More skill sets; a regular check for broken links; AI feedback and questions
 - [ ] Later, with partners: vocational skills learned in person, where people upload certificates and work to show employers
 
+## Starting points and password reset
+
+- [x] After signing up or in: Discover, Build or Become (`/start`), in any order
+- [x] Become works without Discover: pick the skills you have and your age range, and see matches. Finished roadmap skills count too
+- [x] "Forgot your password?": a link by email that works once, for an hour, and signs out every browser
+- [ ] Set `SMTP_USER` and `SMTP_PASS` on Vercel so that reset emails are sent
+- [ ] Real opportunities: every listing is still a sample
+
 ## 11–12
 
 Not started. See the full list in the project brief.
