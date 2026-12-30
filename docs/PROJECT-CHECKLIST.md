@@ -156,6 +156,7 @@ These replace the 90-day roadmap in section 5. The AI roadmap code (`src/lib/roa
 - [x] YouTube videos on every step, opening at the right part where the video lists its chapters (`videos.ts`)
 - [x] Check every lesson, app and video link (`npm run check-links`, and on GitHub when lessons change)
 - [ ] Run the link check weekly: needs `check-links.yml` on `main`, because GitHub only runs schedules from the default branch
+- [x] Skills from what people type themselves, without an AI key (`src/lib/skills/own-words.ts`)
 - [ ] AI feedback and questions
 - [ ] Later, with partners: vocational skills learned in person, where people upload certificates and work to show employers
 
