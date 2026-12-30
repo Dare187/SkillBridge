@@ -21,6 +21,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 Checks: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+Lesson, app and video links: `npm run check-links` (needs open internet; also runs on GitHub when lessons change).
 
 Without `DATABASE_URL`, an embedded database is created automatically in `data/pglite` (override with `PGLITE_DATA_DIR`). Tables are created on first start.
 
