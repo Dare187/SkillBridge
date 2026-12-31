@@ -225,7 +225,7 @@ export function SkillReviewCard({
           {addedByYou ? "In your profile" : confirmed ? (decision?.name || decision?.explanation ? "Confirmed, edited by you" : "Confirmed") : "Not yet confirmed"}
         </p>
         {editing ? null : (
-          <div className="flex gap-1">
+          <div className="-ml-1 flex flex-wrap gap-1">
             {confirmed ? null : (
               <Button variant="secondary" className="h-9 px-3" loading={busy} onClick={() => act({ action: "confirm", skillId: skill.id })} aria-label={`Confirm ${name}`}>
                 <CircleCheck className="size-4" aria-hidden /> Confirm

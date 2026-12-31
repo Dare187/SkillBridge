@@ -2,6 +2,7 @@ import type { careerInterestAreas } from "@/lib/experience/sections";
 import type { DimensionKey } from "@/lib/preferences/questions";
 import { dimensions } from "@/lib/preferences/questions";
 import type { AgeBand } from "@/lib/about/schema";
+import { isTradeSkill } from "@/lib/skills/own-words";
 import type { CareersInput, ModelCareers } from "./schema";
 
 /**
@@ -27,10 +28,16 @@ const req = {
   coding: { type: "technical", name: "Programming", category: "Technical", importance: "essential", why: "You'll build and fix software.", howToBuild: "Follow a free beginner coding course and build one small website." },
 } satisfies Record<string, Requirement>;
 
+/** A craft or service the person already has. Only used when they have one, never listed as a gap. */
+const trade: Requirement = { type: "practical-experience", name: "Something to offer", category: "", importance: "essential", why: "A business needs something people will pay for.", howToBuild: "" };
+/** Which skills fill a need: a trade fills only `trade`, and repairing things isn't programming. */
+const fills = (n: Requirement, s: CareersInput["skills"][number]) =>
+  n === trade ? isTradeSkill(s) : s.category === n.category && !isTradeSkill(s) && !(n.name === req.coding.name && s.name === "Technical troubleshooting");
+
 const roles: Role[] = [
   { title: "Customer service representative", area: "Customer support and operations", summary: "Answering customer questions in person, by phone or online, and solving their problems.", styles: ["collaboration", "structure"], needs: [req.customer, req.communication, req.digital], grow: { name: "Handling complaints", why: "Calming upset customers and fixing problems is a big part of the job.", howToBuild: "Ask an experienced shop owner or customer service worker how they handle complaints, then practise with a friend." } },
   { title: "Sales assistant", area: "Sales and business development", summary: "Helping customers choose products, closing sales and keeping the shop or stock in order.", styles: ["collaboration", "flexibility"], needs: [req.selling, req.customer, req.numbers], grow: { name: "Product knowledge", why: "Customers trust sellers who know the products well.", howToBuild: "Pick five products you sell and write down what makes each one good for different customers." } },
-  { title: "Small business owner", area: "Entrepreneurship", summary: "Running your own trade: buying, selling, keeping records and finding customers.", styles: ["independence", "flexibility"], needs: [req.selling, req.numbers, { ...req.digital, importance: "helpful" }], grow: { name: "Pricing and profit", why: "Knowing your costs and margins keeps a business alive.", howToBuild: "Work out the cost and profit of three things you sell using a simple spreadsheet." } },
+  { title: "Small business owner", area: "Entrepreneurship", summary: "Running your own trade: buying, selling, keeping records and finding customers.", styles: ["independence", "flexibility"], needs: [trade, req.selling, req.numbers, { ...req.digital, importance: "helpful" }], grow: { name: "Pricing and profit", why: "Knowing your costs and margins keeps a business alive.", howToBuild: "Work out the cost and profit of three things you sell using a simple spreadsheet." } },
   { title: "Administrative assistant", area: "Customer support and operations", summary: "Keeping an office running: records, schedules, emails and documents.", styles: ["structure", "analytical"], needs: [req.organisation, req.digital, req.communication], grow: { name: "Professional email writing", why: "Admin roles send and answer many emails.", howToBuild: "Write three practice emails (a request, a reply, a reminder) and ask someone to check them." } },
   { title: "Bookkeeping assistant", area: "Finance and accounting", summary: "Recording money coming in and going out, and keeping accounts tidy.", styles: ["analytical", "structure"], needs: [req.numbers, req.organisation, req.digital], grow: { name: "Basic accounting", why: "Bookkeeping follows accounting rules for income and spending.", howToBuild: "Follow a free introductory bookkeeping course and record a month of real or sample transactions." } },
   { title: "Digital marketing specialist", area: "Marketing and communications", summary: "Planning and running online campaigns that bring customers to a business, then checking what worked.", styles: ["creativity", "analytical"], needs: [req.creative, req.digital, { ...req.selling, importance: "helpful", name: "Understanding customers and sales" }, { ...req.communication, importance: "helpful" }], grow: { name: "Marketing analytics", why: "Employers want to see which posts and ads actually bring sales.", howToBuild: "Track one week of posts for a business and write down which ones led to enquiries." } },
@@ -101,10 +108,10 @@ export function buildDemoCareers(input: CareersInput): ModelCareers {
     .map((role) => {
       // One need per skill: two needs in the same category mustn't count the same skill twice.
       const matched = role.needs
-        .flatMap((n) => shown.filter((s) => s.category === n.category).slice(0, 1).map((s) => ({ n, s })))
+        .flatMap((n) => shown.filter((s) => fills(n, s)).slice(0, 1).map((s) => ({ n, s })))
         .filter((m, i, all) => all.findIndex((x) => x.s.id === m.s.id) === i);
       // Missing requirements, plus one skill that would take them further in the role.
-      const gaps = [...role.needs.filter((n) => !matched.some((m) => m.n === n)), { ...role.grow, category: "", importance: "helpful" as const, type: "industry-knowledge" as const }];
+      const gaps = [...role.needs.filter((n) => n !== trade && !matched.some((m) => m.n === n)), { ...role.grow, category: "", importance: "helpful" as const, type: "industry-knowledge" as const }];
       const styleMatch = role.styles.filter((k) => leading.has(k));
       return { role, matched, gaps, styleMatch };
     })

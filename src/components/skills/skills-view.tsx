@@ -192,7 +192,7 @@ export function SkillsView() {
         </p>
       ) : null}
 
-      <ul className="mt-4 grid gap-5 md:grid-cols-2">
+      <ul className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
         {active.map((skill) => (
           <li key={skill.id}>
             <SkillReviewCard skill={skill} decision={decisions[skill.id]} onAction={review} />
