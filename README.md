@@ -32,6 +32,10 @@ AI runs only on the server (`src/lib/ai/client.ts`, `src/lib/server/skills-servi
 
 - Put your key in `.env.local` as `ANTHROPIC_API_KEY`. With no key, or the placeholder from `.env.example`,
   the app runs in **demo mode**: a simple keyword analysis, clearly labelled in the UI.
+- **Groq (free, skill discovery only):** set `GROQ_API_KEY` and no Anthropic key. `src/lib/ai/groq.ts` tries each model in
+  `GROQ_MODELS`, then falls back to the rules in `src/lib/skills/demo.ts`. Only text is sent, without phone numbers, emails,
+  links, images or connected accounts; under-18s need a guardian's agreement; everyone sees a note and can choose no AI.
+  Each person gets 3 AI readings a day. Careers, roadmaps and projects still use the rules.
 - The analysis reads everything the person shared (`src/lib/skills/sources.ts`): ticked activity cards,
   follow-up answers and notes, written stories, text from an uploaded CV or portfolio documents, portfolio
   images (sent to the model as images), and public links (listed, never fetched).

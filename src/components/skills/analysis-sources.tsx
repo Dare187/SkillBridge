@@ -6,7 +6,7 @@ import { api } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 
 type Group = { key: string; label: string; items: string[]; note: string };
-type Sources = { groups: Group[]; engine: { kind: "ai" | "rules"; label: string }; excluded: string[] };
+type Sources = { groups: Group[]; engine: { kind: "ai" | "groq" | "rules"; label: string }; excluded: string[] };
 
 const icons = { activities: ListChecks, answers: MessageSquareText, stories: PenLine, files: FileText, links: Link2, accounts: UserCheck } as const;
 
@@ -74,7 +74,9 @@ export function AnalysisSources({ running, compact = false }: { running: boolean
         </ul>
       ) : null}
       <p className="mt-4 text-xs text-muted">
-        {data.engine.kind === "ai"
+        {data.engine.kind === "groq"
+          ? "What you typed, ticked and uploaded as text is read by an AI model run by Groq, without phone numbers, emails, links or connected accounts. Every quote is then checked against your own words before anything is shown."
+          : data.engine.kind === "ai"
           ? "The AI turns this into skills with evidence. Every quote is then checked against your own words before anything is shown."
           : "The AI key isn't connected, so prepared rules match keywords in what you shared. Results are labelled as demo analysis."}
       </p>

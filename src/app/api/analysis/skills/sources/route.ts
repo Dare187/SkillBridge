@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { canShareEvidence, isMinor } from "@/lib/about/schema";
 import { aiMode, AI_MODEL } from "@/lib/ai/client";
 import { collectSources } from "@/lib/skills/sources";
-import { discoveryInput } from "@/lib/server/skills-service";
-import { profileView } from "@/lib/server/profile-view";
+import { discoveryInput, latestSkillAnalysis, skillsEngine } from "@/lib/server/skills-service";
+import { profileAbout, profileView } from "@/lib/server/profile-view";
 import { findProfile } from "@/lib/server/session";
 
 export type SourceGroup = { key: string; label: string; items: string[]; note: string };
@@ -15,7 +15,10 @@ export type SourceGroup = { key: string; label: string; items: string[]; note: s
 export async function GET() {
   const row = await findProfile();
   const mode = aiMode();
-  const engine = mode === "live" ? { kind: "ai", label: `AI model (${AI_MODEL}) on our server` } : { kind: "rules", label: "Prepared demo rules (no AI is called)" };
+  // Once there's a result, this describes what made it; before that, what will be used.
+  const last = row ? await latestSkillAnalysis(row.id) : null;
+  const groq = last ? last.engine === "groq" : !!row && skillsEngine(profileAbout(row)) === "groq";
+  const engine = groq ? { kind: "groq", label: "AI model on Groq" } : mode === "live" ? { kind: "ai", label: `AI model (${AI_MODEL}) on our server` } : { kind: "rules", label: "Prepared demo rules (no AI is called)" };
   if (!row) return NextResponse.json({ groups: [], engine, excluded: [] });
 
   const input = await discoveryInput(row);
@@ -26,7 +29,7 @@ export async function GET() {
     { key: "activities", label: "Activities you selected", items: by(["activity"]).map((s) => s.text.replace(/\.$/, "")), note: "Self-reported: you told us you've done these." },
     { key: "answers", label: "Your follow-up answers and notes", items: by(["answer", "note"]).map((s) => s.text), note: "Used to tell knowing about something from doing it." },
     { key: "stories", label: "Stories in your own words", items: by(["entry"]).map((s) => s.label), note: "Concrete detail here can show a skill." },
-    { key: "files", label: "CV, portfolio and screenshots", items: by(["document", "image"]).map((s) => s.label), note: mode === "live" ? "Read on our server." : "Demo rules read document text; images are not looked at." },
+    { key: "files", label: "CV, portfolio and screenshots", items: by(["document", "image"]).map((s) => s.label), note: groq ? "The text is read by the AI. Images aren't looked at." : mode === "live" ? "Read on our server." : "Demo rules read document text; images are not looked at." },
     { key: "links", label: "Profile and project links", items: by(["link"]).map((s) => s.label), note: "We don't open links or scrape accounts. A link counts as self-reported." },
     { key: "accounts", label: "Accounts you connected", items: by(["account"]).map((s) => s.label), note: "Only information you authorised. Followers, likes and views are never used." },
   ].filter((g) => g.items.length);
