@@ -8,6 +8,7 @@ import { IntegrationError, logIntegrationError } from "@/lib/integrations/http";
 import { integrations, platformInfo, redirectUri } from "@/lib/integrations/registry";
 import type { TokenSet } from "@/lib/integrations/service";
 import type { ConnectionView, ImportedData, PlatformId } from "@/lib/integrations/types";
+import { accountMarkers, withdrawDerived } from "./withdraw";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const REFRESH_MARGIN_MS = 60 * 1000;
@@ -128,7 +129,7 @@ async function markProblem(row: ConnectionRow, error: unknown) {
   const ie = error instanceof IntegrationError ? error : new IntegrationError("failed", String(error));
   await (await getDb())
     .update(schema.connections)
-    .set({ status: ie.code === "revoked" || ie.code === "denied" ? "needs_reconnect" : "error", lastError: ie.userMessage, updatedAt: now() })
+    .set({ status: ie.code === "revoked" || ie.code === "denied" || ie.code === "missing_permission" ? "needs_reconnect" : "error", lastError: ie.userMessage, updatedAt: now() })
     .where(eq(schema.connections.id, row.id));
 }
 
@@ -166,7 +167,10 @@ export async function importConnection(profileId: string, platform: PlatformId):
  */
 export async function disconnect(profileId: string, platform: PlatformId): Promise<{ revoked: boolean }> {
   const row = await getRow(profileId, platform);
-  if (!row) return { revoked: true };
+  if (!row) {
+    await (await getDb()).delete(schema.oauthStates).where(and(eq(schema.oauthStates.profileId, profileId), eq(schema.oauthStates.platform, platform)));
+    return { revoked: true };
+  }
   let revoked = false;
   const integration = integrations[platform];
   if (integration && row.accessTokenEnc) {
@@ -177,33 +181,95 @@ export async function disconnect(profileId: string, platform: PlatformId): Promi
       logIntegrationError(platform, error);
     }
   }
+  // Read before deleting: what was imported identifies the account's text in later results.
+  const imported = (row.imported as ImportedData | null) ?? null;
   await (await getDb()).delete(schema.connections).where(eq(schema.connections.id, row.id));
-  // Imported details also live on as evidence quotes in saved analyses: remove those too.
-  await stripAccountEvidence(profileId, platform);
+  await (await getDb()).delete(schema.oauthStates).where(and(eq(schema.oauthStates.profileId, profileId), eq(schema.oauthStates.platform, platform)));
+  // Imported details also live on as evidence quotes in saved analyses, and in the results built on them.
+  await stripAccountEvidence(profileId, platform, undefined, imported);
   return { revoked };
 }
 
+type StoredSkill = {
+  type: string;
+  level?: string;
+  confidence?: string;
+  confidenceScore?: number;
+  explanation: string;
+  nextStep?: string | null;
+  transferableTo?: string | null;
+  name?: string;
+  evidence: Array<{ sourceId: string; kind: string; label: string; quote?: string }>;
+};
+/** Evidence kinds that show actual work once a connected account's items are gone (see lib/skills/sources). */
+const CONCRETE = new Set(["entry", "document", "image"]);
+
 /**
- * Remove evidence that came from a platform from every saved skills analysis, and drop skills left
- * with no evidence. Used on disconnect, and for platforms whose data may only be kept for a while.
+ * Remove everything that came from a platform from every saved skills analysis: its evidence quotes, and
+ * any text the AI wrote while reading it (a skill's explanation, next step and where it transfers, and the
+ * summary), which is replaced with neutral wording. A skill left without concrete evidence is no longer
+ * "demonstrated", and skills left with no evidence are dropped. Used on disconnect, and for platforms whose
+ * data may only be kept for a while.
+ *
+ * Then every insights, careers, roadmap and projects result made since the first analysis that used the
+ * account is withdrawn (see withdraw.ts): insights and career paths are removed until made again, and
+ * roadmaps and projects are marked out of date with the account's details taken out.
  */
-export async function stripAccountEvidence(profileId: string, platform: PlatformId, onlyBefore?: string) {
+export async function stripAccountEvidence(profileId: string, platform: PlatformId, onlyBefore?: string, imported: ImportedData | null = null) {
   const prefix = `account:${platform}:`;
-  const rows = await (await getDb())
+  const db = await getDb();
+  const rows = await db
     .select()
     .from(schema.analyses)
     .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, "skills")));
+  let since: string | null = null;
+  const removed: StoredSkill["evidence"] = [];
+  const droppedNames: string[] = [];
   for (const row of rows) {
     if (onlyBefore && row.createdAt >= onlyBefore) continue;
-    const data = row.data as { analysis?: { skills?: Array<{ evidence: Array<{ sourceId: string }> }> } };
+    const data = row.data as { analysis?: { summary?: string; skills?: StoredSkill[] } };
     const skills = data.analysis?.skills;
     if (!skills?.some((s) => s.evidence.some((e) => e.sourceId.startsWith(prefix)))) continue;
+    if (!since || row.createdAt < since) since = row.createdAt;
+    for (const s of skills) {
+      const fromAccount = s.evidence.filter((e) => e.sourceId.startsWith(prefix));
+      removed.push(...fromAccount);
+      if (s.name && fromAccount.length && fromAccount.length === s.evidence.length) droppedNames.push(s.name);
+    }
     const kept = skills
-      .map((s) => ({ ...s, evidence: s.evidence.filter((e) => !e.sourceId.startsWith(prefix)) }))
+      .map((s): StoredSkill => {
+        if (!s.evidence.some((e) => e.sourceId.startsWith(prefix))) return s;
+        const evidence = s.evidence.filter((e) => !e.sourceId.startsWith(prefix));
+        if (!evidence.length) return { ...s, evidence };
+        const demonstrated = s.type === "demonstrated" && evidence.some((e) => CONCRETE.has(e.kind));
+        return {
+          ...s,
+          evidence,
+          explanation: `Based on what you told us in "${evidence[0].label}".`,
+          nextStep: null,
+          transferableTo: null,
+          ...(s.type === "demonstrated" && !demonstrated
+            ? {
+                type: "self-reported",
+                level: s.level === "advanced" ? "intermediate" : s.level,
+                confidence: s.confidence === "high" ? "medium" : s.confidence,
+                confidenceScore: Math.min(s.confidenceScore ?? 55, 55),
+              }
+            : {}),
+        };
+      })
       .filter((s) => s.evidence.length > 0);
     // An analysis with nothing left is deleted; the person can simply run it again.
-    if (kept.length === 0) await (await getDb()).delete(schema.analyses).where(eq(schema.analyses.id, row.id));
-    else await (await getDb()).update(schema.analyses).set({ data: { ...data, analysis: { ...data.analysis, skills: kept } } }).where(eq(schema.analyses.id, row.id));
+    if (kept.length === 0) await db.delete(schema.analyses).where(eq(schema.analyses.id, row.id));
+    else
+      await db
+        .update(schema.analyses)
+        .set({ data: { ...data, analysis: { ...data.analysis, summary: "Here are the skills we found in what you told us.", skills: kept } } })
+        .where(eq(schema.analyses.id, row.id));
+  }
+  if (since) {
+    const label = platformInfo(platform).label;
+    await withdrawDerived(profileId, platform, { since, markers: accountMarkers(label, imported, removed), droppedNames });
   }
 }
 

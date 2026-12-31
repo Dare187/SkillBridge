@@ -1,9 +1,9 @@
-/** The SkillBridge user journey, in order. Shared by the landing page and the app shell. */
+/** The Discover steps, in order. Build (roadmap) and Become (opportunities) can be started on their own, so they aren't numbered. */
 export const journeySteps = [
   {
     slug: "experience",
-    title: "Share your experience",
-    summary: "Education, paid and unpaid work, hobbies, community roles, achievements and interests.",
+    title: "Tell us about you",
+    summary: "The basics, your education and interests, and the things you've actually done: selling, designing, organising, helping.",
   },
   {
     slug: "preferences",
@@ -23,22 +23,7 @@ export const journeySteps = [
   {
     slug: "careers",
     title: "Discover career paths",
-    summary: "Three paths that fit your skills and preferences, with a suitability score, the gaps to close and how AI is changing the work.",
-  },
-  {
-    slug: "roadmap",
-    title: "Follow a 90-day roadmap",
-    summary: "Learn for 30 days, build for 30 days, then get opportunity-ready.",
-  },
-  {
-    slug: "proof-of-work",
-    title: "Build proof of work",
-    summary: "Practical projects with clear instructions, outputs and evidence to show employers.",
-  },
-  {
-    slug: "opportunities",
-    title: "Find opportunities",
-    summary: "Jobs, internships, training, mentors and communities, with sample data clearly marked.",
+    summary: "Two or three paths backed by your skills, with an indicative fit estimate, the gaps to close and how AI is changing the work.",
   },
 ] as const;
 

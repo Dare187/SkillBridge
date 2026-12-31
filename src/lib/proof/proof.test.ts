@@ -37,6 +37,7 @@ const project = (over: Partial<RawProject> = {}): RawProject => ({
   evidence: ["A photo of the price list by the counter"],
   showEmployers: "Show the photo and explain how it helped customers.",
   hours: 4,
+  tools: ["Google Sheets"],
   ...over,
 });
 const raw = (projects: RawProject[], intro = "Here are projects that give you real work to show."): ModelProjects => ({ intro, projects });

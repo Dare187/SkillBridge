@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import { Italiana, Jost } from "next/font/google";
+import { Cormorant_Garamond, Jost } from "next/font/google";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import "./globals.css";
 
-// Thin, high-contrast display face for headlines (used at large sizes only).
-const display = Italiana({
+// Elegant serif for headings. Several weights, so headings hold up at both large and small sizes.
+const display = Cormorant_Garamond({
   variable: "--font-display-serif",
   subsets: ["latin"],
-  weight: "400",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
 });
 
 // Clean geometric sans for body text, labels and UI.
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s · SkillBridge",
   },
   description:
-    "SkillBridge helps you find skills beyond your qualifications, understand how you like to work, and build a practical 90-day plan toward a career that fits.",
+    "SkillBridge helps you find skills beyond your qualifications, understand how you like to work, and learn tech skills step by step toward a career that fits.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

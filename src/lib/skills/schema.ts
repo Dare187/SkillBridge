@@ -158,6 +158,8 @@ export type StoredSkillAnalysis = {
   removedClaims: number;
 };
 
+export const MAX_ADDED_EVIDENCE = 3;
+
 /** The person's decisions on discovered skills, keyed by skill id. Survives re-runs. */
 export const skillDecisionSchema = z.object({
   status: z.enum(["confirmed", "removed"]),
@@ -165,6 +167,8 @@ export const skillDecisionSchema = z.object({
   explanation: z.string().trim().min(10).max(500).optional(),
   /** Present for skills the person added themselves. */
   manual: z.object({ category: categoryField, createdAt: z.string() }).optional(),
+  /** Examples the person wrote to back this skill up. Read by the next analysis as their own words. */
+  addedEvidence: z.array(z.string().trim().min(1).max(500)).max(MAX_ADDED_EVIDENCE).optional(),
 });
 export const skillReviewSchema = z.record(z.string().max(80), skillDecisionSchema);
 export type SkillDecision = z.infer<typeof skillDecisionSchema>;
@@ -179,6 +183,13 @@ export const skillReviewActionSchema = z.discriminatedUnion("action", [
     name: z.string().trim().min(2, "Give the skill a name").max(60, "Keep the name under 60 characters"),
     category: z.enum(skillCategories),
     explanation: z.string().trim().min(10, "Say briefly where you've used it").max(500, "Keep this under 500 characters"),
+  }),
+  z.object({
+    action: z.literal("evidence"),
+    skillId: z.string().max(80),
+    texts: z
+      .array(z.string().trim().min(20, "Add a sentence or two: what you did, and what came of it").max(500, "Keep this under 500 characters"))
+      .max(MAX_ADDED_EVIDENCE, `Add up to ${MAX_ADDED_EVIDENCE} examples`),
   }),
   z.object({
     action: z.literal("edit"),

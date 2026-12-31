@@ -1,7 +1,8 @@
 import "server-only";
 
 export type IntegrationErrorCode =
-  | "denied" // the person declined, or didn't grant the needed permission
+  | "denied" // the person declined at the platform's consent screen
+  | "missing_permission" // they approved, but unticked the (read-only) permission SkillBridge needs
   | "revoked" // the token no longer works (revoked or expired without refresh)
   | "rate_limited"
   | "unavailable" // the platform's API is down or the endpoint is gone
@@ -10,6 +11,7 @@ export type IntegrationErrorCode =
 
 const userMessages: Record<IntegrationErrorCode, string> = {
   denied: "Permission wasn't granted, so nothing was connected.",
+  missing_permission: "The read-only permission SkillBridge needs wasn't ticked. Connect again and leave it ticked.",
   revoked: "Access to this account has ended. Please reconnect it.",
   rate_limited: "The platform is limiting requests right now. Please try again later.",
   unavailable: "The platform isn't responding right now. Please try again later.",

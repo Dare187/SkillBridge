@@ -5,7 +5,6 @@ import { FileText, Image as ImageIcon, Link2, Loader, ShieldCheck, Trash2, Uploa
 import { canShareEvidence, isMinor, type About } from "@/lib/about/schema";
 import { formatBytes, uploadRules, type UploadKind } from "@/lib/connect/files";
 import { linkTypes, MAX_LINKS, validatePublicLink, type LinkType, type PublicLink } from "@/lib/connect/links";
-import type { PlatformId } from "@/lib/integrations/types";
 import type { UploadView } from "@/lib/server/uploads";
 import { api, ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
@@ -121,7 +120,7 @@ export function ConnectStep({
         Connect your experience
       </h2>
       <p className="mt-4 max-w-2xl leading-relaxed text-muted">
-        Give SkillBridge more information about what you can do by sharing your work, projects or professional profiles.
+        Optional. Add a CV, examples of your work or links. The more you share, the better your results.
       </p>
 
       {loadError ? <p role="alert" className="mt-6 text-sm font-medium text-danger">{loadError}</p> : null}
@@ -135,7 +134,7 @@ export function ConnectStep({
           <UploadCard
             kind="cv"
             title="Upload your CV"
-            description="We read the text to find evidence of your skills. Uploading a new CV replaces the old one."
+            description="PDF or Word. A new CV replaces the old one."
             uploads={uploads.filter((u) => u.kind === "cv")}
             pending={pending.filter((p) => p.kind === "cv")}
             onFiles={(f) => handleFiles("cv", f)}
@@ -145,7 +144,7 @@ export function ConnectStep({
           <UploadCard
             kind="portfolio"
             title="Upload portfolio work"
-            description="Documents or screenshots of things you've made: designs, flyers, reports, apps, products."
+            description="Photos, screenshots or documents of things you've made."
             uploads={uploads.filter((u) => u.kind === "portfolio")}
             pending={pending.filter((p) => p.kind === "portfolio")}
             onFiles={(f) => handleFiles("portfolio", f)}
@@ -305,17 +304,6 @@ function UploadCard({
   );
 }
 
-/** Where an account can't be connected, the person can add a public link of the right type instead. */
-const linkFallbacks: Record<PlatformId, { linkType: LinkType; placeholder: string }> = {
-  linkedin: { linkType: "linkedin", placeholder: "https://www.linkedin.com/in/your-name" },
-  instagram: { linkType: "other", placeholder: "https://www.instagram.com/your-page" },
-  tiktok: { linkType: "other", placeholder: "https://www.tiktok.com/@your-name" },
-  facebook: { linkType: "other", placeholder: "https://www.facebook.com/your-page" },
-  github: { linkType: "github", placeholder: "https://github.com/your-username" },
-  youtube: { linkType: "other", placeholder: "https://www.youtube.com/@your-channel" },
-  behance: { linkType: "behance", placeholder: "https://www.behance.net/your-name" },
-};
-
 function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links: PublicLink[]) => void }) {
   const [type, setType] = useState<LinkType>("github");
   const [url, setUrl] = useState("");
@@ -347,10 +335,9 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
     if (await save([...links, { id: crypto.randomUUID(), type, url: result.url }])) setUrl("");
   }
 
-  function preferLink(id: PlatformId) {
-    const platform = linkFallbacks[id];
-    setType(platform.linkType);
-    setPlaceholder(platform.placeholder);
+  function preferLink(t: LinkType) {
+    setType(t);
+    setPlaceholder(linkTypes[t].example);
     setError(null);
     urlInput.current?.focus();
   }
@@ -365,8 +352,8 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
           <div>
             <h3 className="text-lg">Add public links</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              Links to public profiles or work, like GitHub, LinkedIn, Behance or your own website. We treat these as
-              things you&rsquo;ve told us about; we don&rsquo;t log in to any account.
+              LinkedIn, Instagram, TikTok, Facebook, YouTube, Behance, GitHub or your own website. We save the link
+              only: we never ask for passwords, sign in or read the page.
             </p>
           </div>
         </div>
@@ -376,7 +363,7 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
             {links.map((l) => (
               <li key={l.id} className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-ivory/60 px-4 py-3 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs text-muted">{linkTypes[l.type].label}</span>
+                  <span className="block text-xs text-muted">{linkTypes[l.type].label} · public link, not checked by SkillBridge</span>
                   <span className="block truncate font-medium text-espresso">{l.url}</span>
                 </span>
                 <button
@@ -442,7 +429,7 @@ function LinksCard({ links, onChange }: { links: PublicLink[]; onChange: (links:
         ) : null}
       </Card>
 
-      <AccountsCard onPreferLink={(id) => preferLink(id)} />
+      <AccountsCard onPreferLink={preferLink} />
     </>
   );
 }

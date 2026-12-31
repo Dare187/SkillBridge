@@ -5,7 +5,7 @@ import { aiMode, AiError } from "@/lib/ai/client";
 import { jsonError } from "@/lib/server/http";
 import { latestCareers } from "@/lib/server/careers-service";
 import { profileAbout } from "@/lib/server/profile-view";
-import { latestProjects, proofFor, runProjects } from "@/lib/server/proof-service";
+import { latestProjects, ProofError, proofFor, runProjects } from "@/lib/server/proof-service";
 import { latestRoadmap } from "@/lib/server/roadmap-service";
 import { findProfile } from "@/lib/server/session";
 
@@ -20,7 +20,8 @@ export async function GET() {
     paths: careers?.careers.paths.map((p) => ({ id: p.id, title: p.title })) ?? [],
     suggestedPathId: roadmap?.pathId ?? careers?.careers.paths[0]?.id ?? null,
     canShare: canShareEvidence(profileAbout(row)),
-    stale: !!result && (!careers || result.careersCreatedAt !== careers.createdAt),
+    stale: !!result && (!!result.withdrawn || !careers || result.careersCreatedAt !== careers.createdAt),
+    withdrawn: result?.withdrawn ?? null,
     mode: aiMode(),
   });
 }
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ result, proof: await proofFor(row, result), stale: false, mode: result.mode });
   } catch (error) {
     if (error instanceof AiError) return jsonError(error.status, error.userMessage);
+    if (error instanceof ProofError) return jsonError(error.status, error.message);
     console.error("[projects] unexpected", error);
     return jsonError(500, "Something went wrong. Please try again.");
   }

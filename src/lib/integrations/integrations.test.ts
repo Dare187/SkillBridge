@@ -114,9 +114,9 @@ describe("YouTube service", () => {
     expect(url.searchParams.get("code_challenge")).toBe("c");
   });
 
-  it("treats an unticked permission as denied", async () => {
+  it("reports an unticked permission as a missing permission", async () => {
     stubFetch(() => json({ access_token: "a", expires_in: 3600, scope: "openid" }));
-    await expect(youtube.exchangeCode({ code: "x", redirectUri: "r", codeVerifier: "v" })).rejects.toMatchObject({ code: "denied" });
+    await expect(youtube.exchangeCode({ code: "x", redirectUri: "r", codeVerifier: "v" })).rejects.toMatchObject({ code: "missing_permission" });
   });
 
   it("keeps the refresh token when refreshing", async () => {
@@ -149,5 +149,19 @@ describe("YouTube service", () => {
     const err = await youtube.importData("t").catch((e) => e);
     expect(err).toBeInstanceOf(IntegrationError);
     expect(err.code).toBe("rate_limited");
+  });
+});
+
+describe("connectable platforms", () => {
+  it("offers only platforms SkillBridge can connect to directly", async () => {
+    const { platformIds } = await import("./types");
+    expect([...platformIds]).toEqual(["github", "youtube"]);
+  });
+
+  it("lets people add the other platforms as public links instead", async () => {
+    const { validatePublicLink } = await import("@/lib/connect/links");
+    expect(validatePublicLink("instagram", "instagram.com/my-shop")).toEqual({ url: "https://instagram.com/my-shop" });
+    expect(validatePublicLink("tiktok", "https://www.tiktok.com/@me")).toHaveProperty("url");
+    expect(validatePublicLink("facebook", "https://example.com/page")).toHaveProperty("error");
   });
 });

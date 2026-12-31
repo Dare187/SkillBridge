@@ -31,8 +31,7 @@ const input = (over: Partial<ReportInput> = {}): ReportInput => ({
   skills: [{ id: "s1", name: "Customer service", category: "Communication and interpersonal", type: "demonstrated", level: "intermediate", confirmed: true, hidden: false, transferableTo: null, explanation: "x", application: "independent", confidence: "medium", confidenceScore: 55, sources: ["Informal work: Shop"] }],
   insights: null,
   careers: null,
-  roadmaps: [],
-  progress: {},
+  roadmap: null,
   proofDone: 0,
   savedOpportunities: 0,
   ...over,
@@ -52,7 +51,7 @@ describe("nextSteps", () => {
     const steps = nextSteps(input(), path("a"));
     expect(steps.length).toBeGreaterThanOrEqual(3);
     expect(steps.length).toBeLessThanOrEqual(5);
-    expect(steps[0].title).toContain("90-day roadmap");
+    expect(steps[0].title).toContain("Choose your roadmap");
     expect(steps.some((s) => s.title.includes("spreadsheets"))).toBe(true);
   });
 

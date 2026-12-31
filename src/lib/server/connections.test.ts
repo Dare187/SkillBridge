@@ -49,7 +49,6 @@ describe("OAuth connection flow", () => {
   it("is available only when credentials, key and base URL exist", () => {
     expect(platformInfo("github").status).toBe("available");
     expect(platformInfo("youtube").status).toBe("not_configured");
-    expect(platformInfo("instagram").status).toBe("approval_required");
   });
 
   it("uses the fixed redirect URI", async () => {

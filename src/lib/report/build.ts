@@ -8,7 +8,7 @@ import { experienceSections } from "@/lib/experience/sections";
 import type { Experience } from "@/lib/experience/schema";
 import type { StoredInsights } from "@/lib/insights/schema";
 import type { PreferenceResult } from "@/lib/preferences/scoring";
-import type { StoredRoadmap } from "@/lib/roadmap/schema";
+import type { LearnRoadmap } from "@/lib/server/learn-service";
 import { applicationInfo, skillCategories, type ApplicationLevel, type Confidence, type SkillLevel, type SkillType } from "@/lib/skills/schema";
 
 export type ReportSkill = {
@@ -35,9 +35,7 @@ export type ReportInput = {
   skills: ReportSkill[];
   insights: StoredInsights | null;
   careers: StoredCareers | null;
-  roadmaps: StoredRoadmap[];
-  /** Ticked tasks per roadmap id. */
-  progress: Record<string, string[]>;
+  roadmap: LearnRoadmap | null;
   proofDone: number;
   savedOpportunities: number;
 };
@@ -75,15 +73,13 @@ export function nextSteps(input: ReportInput, start: CareerPath | null): NextSte
   if (unconfirmed > 0) {
     steps.push({ title: "Check your skills", detail: `Confirm, edit or remove the ${unconfirmed} skill${unconfirmed === 1 ? "" : "s"} you haven't reviewed yet, so the rest of the report rests on what you agree with.`, href: "/skills" });
   }
+  const now = input.roadmap?.now;
+  if (!input.roadmap) {
+    steps.push({ title: "Choose your roadmap", detail: "Pick a tech skill set and follow it step by step, with direct links to each lesson.", href: "/roadmap" });
+  } else if (now) {
+    steps.push({ title: `Next on your roadmap: ${now.step}`, detail: `Part of ${now.skill}. It takes about ${now.minutes} minutes.`, href: `/learn/${now.skillId}` });
+  }
   if (start) {
-    const roadmap = input.roadmaps.find((r) => r.pathId === start.id);
-    if (!roadmap) {
-      steps.push({ title: `Make your 90-day roadmap for ${start.title}`, detail: "Pick how many hours a week you can give and get a week-by-week plan.", href: "/roadmap" });
-    } else {
-      const done = new Set(input.progress[roadmap.id] ?? []);
-      const next = roadmap.roadmap.phases.flatMap((p) => p.weeks.flatMap((w) => w.tasks.map((t) => ({ ...t, week: w.week })))).find((t) => !done.has(t.id));
-      if (next) steps.push({ title: `This week: ${next.title}`, detail: `Week ${next.week} of your ${start.title} roadmap. ${next.detail}`, href: "/roadmap" });
-    }
     const essential = start.gaps.find((g) => g.importance === "essential") ?? start.gaps[0];
     if (essential) steps.push({ title: `Start building ${essential.name.toLowerCase()}`, detail: essential.howToBuild, href: "/careers" });
   }
@@ -135,7 +131,7 @@ export function buildReport(input: ReportInput) {
     },
     careers: paths,
     careersIntro: input.careers?.careers.intro ?? null,
-    roadmaps: paths.map((p) => ({ pathId: p.id, pathTitle: p.title, roadmap: input.roadmaps.find((r) => r.pathId === p.id) ?? null })),
+    roadmap: input.roadmap,
     startingPoint: start ? { pathId: start.path.id, title: start.path.title, reasons: start.reasons } : null,
     nextSteps: nextSteps(input, start?.path ?? null),
     skillNames: Object.fromEntries(input.skills.map((s) => [s.id, s.name])),

@@ -1,4 +1,5 @@
 import "server-only";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
@@ -83,6 +84,50 @@ const MIGRATIONS: string[][] = [
   ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS project_proof JSONB"],
   // Stage 8: saved opportunities.
   ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS saved_opportunities JSONB"],
+  // Accounts: email + password and/or Google sign-in. Each account owns exactly one profile; deleting the
+  // profile ("Delete my data") deletes the account and its sessions too.
+  [
+    `CREATE TABLE IF NOT EXISTS users (
+       id TEXT PRIMARY KEY,
+       profile_id TEXT NOT NULL UNIQUE REFERENCES profiles(id) ON DELETE CASCADE,
+       email TEXT NOT NULL UNIQUE,
+       name TEXT,
+       password_hash TEXT,
+       google_sub TEXT UNIQUE,
+       failed_logins INTEGER NOT NULL DEFAULT 0,
+       locked_until TEXT,
+       created_at TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS auth_sessions (
+       token_hash TEXT PRIMARY KEY,
+       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+       created_at TEXT NOT NULL,
+       expires_at TEXT NOT NULL
+     )`,
+    `CREATE INDEX IF NOT EXISTS auth_sessions_user ON auth_sessions (user_id)`,
+  ],
+  // Skill paths: started paths and the proof sent in for each step.
+  ["ALTER TABLE profiles ADD COLUMN IF NOT EXISTS learning JSONB"],
+  // Password reset links.
+  [
+    `CREATE TABLE IF NOT EXISTS password_resets (
+       token_hash TEXT PRIMARY KEY,
+       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+       created_at TEXT NOT NULL,
+       expires_at TEXT NOT NULL
+     )`,
+    `CREATE INDEX IF NOT EXISTS password_resets_user ON password_resets (user_id)`,
+  ],
+  // Skills people ask for.
+  [
+    `CREATE TABLE IF NOT EXISTS skill_requests (
+       profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+       skill TEXT NOT NULL,
+       created_at TEXT NOT NULL,
+       PRIMARY KEY (profile_id, skill)
+     )`,
+  ],
 ];
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -116,6 +161,9 @@ async function createDb(): Promise<Db> {
     const { PGlite } = await import("@electric-sql/pglite");
     const { drizzle } = await import("drizzle-orm/pglite");
     const dir = process.env.PGLITE_DATA_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "pglite");
+    // PGlite creates only the last folder in the path, so a fresh clone (no ./data yet) would fail without this.
+    // Addresses such as memory:// aren't folders.
+    if (!dir.includes("://")) await mkdir(dir, { recursive: true });
     const client = new PGlite(dir);
     db = drizzle(client, { schema }) as unknown as Db;
   }

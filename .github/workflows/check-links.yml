@@ -1,0 +1,33 @@
+name: Check lesson links
+
+# Every Monday, and whenever the lessons change. GitHub emails the person who last changed the schedule if it fails.
+# GitHub runs schedules only from the default branch, so this file must be on it too.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/lib/learn/**"
+      - "scripts/check-links.mts"
+      - ".github/workflows/check-links.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The weekly run checks the branch that's being worked on.
+          ref: ${{ github.event_name == 'schedule' && 'restructure' || '' }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check-links
