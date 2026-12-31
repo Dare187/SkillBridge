@@ -84,8 +84,8 @@ export default function Home() {
             you and build proof of your potential.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <ButtonLink href="/experience" size="lg">
-              Discover My Skills
+            <ButtonLink href="/signup" size="lg">
+              Get started
             </ButtonLink>
             <ButtonLink href="/opportunities" size="lg" variant="secondary">
               Explore Opportunities
@@ -184,8 +184,8 @@ export default function Home() {
           <h2 className="mx-auto max-w-2xl text-4xl leading-[1.05] text-ivory sm:text-5xl">See what you&rsquo;re already good at.</h2>
           <p className="mt-4 text-beige">Tap a few activities. We&rsquo;ll show you the skills, the evidence and where they can take you.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <ButtonLink href="/experience" size="lg" variant="inverse">
-              Discover My Skills
+            <ButtonLink href="/signup" size="lg" variant="inverse">
+              Get started
             </ButtonLink>
             <ButtonLink href="/demo" size="lg" variant="outlineInverse">
               Try the demo journey
