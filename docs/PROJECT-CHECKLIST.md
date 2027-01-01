@@ -157,7 +157,7 @@ These replace the 90-day roadmap in section 5. The AI roadmap code (`src/lib/roa
 - [x] Check every lesson, app and video link (`npm run check-links`, and on GitHub when lessons change)
 - [ ] Run the link check weekly: needs `check-links.yml` on `main`, because GitHub only runs schedules from the default branch
 - [x] Skills from what people type themselves, without an AI key (`src/lib/skills/own-words.ts`)
-- [x] Groq reads what people write on Discover Skills, with the rules as backup (needs `GROQ_API_KEY` in Vercel; not yet tried with a real key)
+- [x] Cloudflare Workers AI reads what adults write on Discover Skills, with the rules as backup (needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` in Vercel; not yet tried with a real token)
 - [ ] AI feedback and questions
 - [ ] Later, with partners: vocational skills learned in person, where people upload certificates and work to show employers
 

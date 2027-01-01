@@ -9,7 +9,7 @@ import { ownEntries } from "@/lib/activities/schema";
 import type { ConnectionView } from "@/lib/integrations/types";
 import type { ProfileView } from "@/lib/server/profile-view";
 import { cn } from "@/lib/cn";
-import { GroqNote } from "@/components/skills/groq-note";
+import { AiNote } from "@/components/skills/ai-note";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/status";
@@ -32,7 +32,7 @@ export function ReadyStep() {
   const router = useRouter();
   const [profile, setProfile] = useState<ProfileView | null>(null);
   const [connected, setConnected] = useState(0);
-  const [groq, setGroq] = useState(false);
+  const [cloudflare, setCloudflare] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
@@ -42,10 +42,10 @@ export function ReadyStep() {
       const [p, c, s] = await Promise.all([
         api<ProfileView>("/api/profile"),
         api<{ connections: ConnectionView[] }>("/api/connect").catch(() => ({ connections: [] })),
-        api<{ groq?: boolean }>("/api/analysis/skills"),
+        api<{ cloudflare?: boolean }>("/api/analysis/skills"),
       ]);
       setProfile(p);
-      setGroq(!!s.groq);
+      setCloudflare(!!s.cloudflare);
       setConnected(c.connections.filter((x) => x.status === "connected").length);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "We couldn't load your answers.");
@@ -157,7 +157,7 @@ export function ReadyStep() {
             >
               <Sparkles className="size-4" aria-hidden /> Discover my skills
             </Button>
-            {groq && ready ? <GroqNote dark onWithoutAi={() => start(false)} /> : null}
+            {cloudflare && ready ? <AiNote dark onWithoutAi={() => start(false)} /> : null}
           </div>
         </div>
       </div>

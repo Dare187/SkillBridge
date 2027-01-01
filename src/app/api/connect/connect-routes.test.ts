@@ -341,7 +341,8 @@ describe("who can connect, and what else is offered", () => {
 
 describe("results built on a disconnected account", () => {
   const EVE = "c0000000-0000-4000-8000-000000000005";
-  const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T10:00:00.000Z`;
+  /** Day 1 is ten days ago: YouTube details are removed after 30 days, so fixed dates would stop working. */
+  const at = (day: number) => new Date(Date.now() - (11 - day) * 86_400_000).toISOString();
   const ev = (sourceId: string, kind: string, label: string, quote: string) => ({ sourceId, kind, label, quote });
   const GH = ev("account:github:repo:ada/shop", "account", "GitHub repository: shop (connected)", "Stock tracker for my stall");
   const YT = ev("account:youtube:video:v1", "account", "YouTube video: Pricing a stall (connected)", "How I price stock");

@@ -9,7 +9,7 @@ import { discoveryInput, inputHash, latestSkillAnalysis, runSkillAnalysis, skill
 /** The latest saved skills analysis, the person's review decisions, and whether it is out of date. */
 export async function GET() {
   const row = await findProfile();
-  if (!row) return NextResponse.json({ result: null, review: {}, stale: false, ready: false, mode: aiMode(), groq: false });
+  if (!row) return NextResponse.json({ result: null, review: {}, stale: false, ready: false, mode: aiMode(), cloudflare: false });
   const input = await discoveryInput(row);
   const result = await latestSkillAnalysis(row.id);
   return NextResponse.json({
@@ -18,7 +18,7 @@ export async function GET() {
     stale: !!result && result.inputHash !== inputHash(input),
     ready: discoveryReadiness(input.experience, input.activities, profileAbout(row)).ready,
     mode: result?.mode ?? aiMode(),
-    groq: skillsEngine(profileAbout(row)) === "groq",
+    cloudflare: skillsEngine(profileAbout(row)) === "cloudflare",
   });
 }
 
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { force?: unknown; ai?: unknown };
   try {
     const result = await runSkillAnalysis(row, { force: body.force === true, ai: body.ai !== false });
-    return NextResponse.json({ result, review: skillReview(row), stale: false, ready: true, mode: result.mode, groq: skillsEngine(profileAbout(row)) === "groq" });
+    return NextResponse.json({ result, review: skillReview(row), stale: false, ready: true, mode: result.mode, cloudflare: skillsEngine(profileAbout(row)) === "cloudflare" });
   } catch (error) {
     if (error instanceof AiError) return jsonError(error.status, error.userMessage);
     console.error("[skills] unexpected", error);

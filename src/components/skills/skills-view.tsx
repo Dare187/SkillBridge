@@ -6,7 +6,7 @@ import { api, ApiError } from "@/lib/api-client";
 import { briefly } from "@/lib/dashboard/summary";
 import { manualSkills, type SkillReview, type StoredSkillAnalysis } from "@/lib/skills/schema";
 import { AddSkillCard } from "./add-skill-card";
-import { GroqNote } from "./groq-note";
+import { AiNote } from "./ai-note";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
@@ -15,8 +15,11 @@ import { SkillReviewCard, type ReviewAction } from "./skill-review-card";
 import { SkillsOverview } from "./skills-overview";
 import { AnalysisSources } from "./analysis-sources";
 
-type SkillsResponse = { result: StoredSkillAnalysis | null; review: SkillReview; stale: boolean; ready?: boolean; mode: "live" | "demo"; /** Groq can read this person's answers. */ groq?: boolean };
+type SkillsResponse = { result: StoredSkillAnalysis | null; review: SkillReview; stale: boolean; ready?: boolean; mode: "live" | "demo"; /** Cloudflare can read this person's answers. */ cloudflare?: boolean };
 
+/** What to tell the person, with a short code that helps the SkillBridge team find the cause. */
+const aiReason = (code = "") =>
+  code === "daily-limit" ? "You've used today's 3 AI readings. Try again tomorrow." : code === "429" ? "It's busy or out of free readings for today. Try again later." : `Try again later. (Code: ${code || "unknown"})`;
 
 export function SkillsView() {
   const [data, setData] = useState<SkillsResponse | null>(null);
@@ -51,7 +54,7 @@ export function SkillsView() {
     if (params.get("run") !== "1") return;
     const ai = params.get("ai") !== "0";
     window.history.replaceState(null, "", "/skills");
-    if (data.ready !== false && (!data.result || data.stale || (data.groq && ai !== (data.result.mode === "live")))) void run(false, ai);
+    if (data.ready !== false && (!data.result || data.stale || (data.cloudflare && ai !== (data.result.mode === "live")))) void run(false, ai);
   }, [data]);
 
 
@@ -100,9 +103,9 @@ export function SkillsView() {
       <Notice tone="gold" className="mb-8">
         {data.result?.aiBusy ? (
           <>
-            <strong className="font-semibold">The AI is busy or has reached today&rsquo;s limit</strong>, so these come from simple rules. Try again later.
+            <strong className="font-semibold">The AI couldn&rsquo;t answer</strong>, so these come from simple rules. {aiReason(data.result.aiCode)}
           </>
-        ) : data.groq && data.result ? (
+        ) : data.cloudflare && data.result ? (
           <>
             <strong className="font-semibold">These come from simple rules.</strong> AI can understand your own words better.
           </>
@@ -111,18 +114,18 @@ export function SkillsView() {
             <strong className="font-semibold">Sample results</strong> from simple rules.
           </>
         )}
-        {data.groq && data.result ? (
+        {data.cloudflare && data.result ? (
           <div>
             <button type="button" className="mt-2 font-semibold text-terracotta-700 underline underline-offset-4" onClick={() => run(true)}>
               {data.result.aiBusy ? "Try the AI again" : "Find my skills with AI"}
             </button>
-            {data.result.aiBusy ? null : <p className="mt-2 text-xs text-muted">An AI run by Groq, a company in the US, will read what you&rsquo;ve shared. We leave out phone numbers, emails and links.</p>}
+            {data.result.aiBusy ? null : <p className="mt-2 text-xs text-muted">An AI run by Cloudflare, a US company, will read what you&rsquo;ve shared. We leave out phone numbers, emails and links.</p>}
           </div>
         ) : null}
       </Notice>
     ) : data.result?.aiBusy ? (
       <Notice tone="gold" className="mb-8">
-        <strong className="font-semibold">The AI is busy or has reached today&rsquo;s limit</strong>, so we kept your last results.
+        <strong className="font-semibold">The AI couldn&rsquo;t answer</strong>, so we kept your last results. {aiReason(data.result.aiCode)}
       </Notice>
     ) : null;
 
@@ -158,7 +161,7 @@ export function SkillsView() {
           <Button size="lg" className="mt-8" onClick={() => run(false)}>
             Discover my skills
           </Button>
-          {data.groq ? <GroqNote onWithoutAi={() => run(false, false)} /> : null}
+          {data.cloudflare ? <AiNote onWithoutAi={() => run(false, false)} /> : null}
         </div>
         <details className="mt-6 text-sm">
           <summary className="cursor-pointer font-semibold text-terracotta-700">See what we&rsquo;ll read</summary>
@@ -190,7 +193,7 @@ export function SkillsView() {
         <Notice className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <p>You&rsquo;ve added new information. Update your skills to include it. Your choices are kept.</p>
-            {data.groq ? <GroqNote onWithoutAi={() => run(false, false)} /> : null}
+            {data.cloudflare ? <AiNote onWithoutAi={() => run(false, false)} /> : null}
           </div>
           <Button variant="secondary" onClick={() => run(false)}>
             Update analysis
