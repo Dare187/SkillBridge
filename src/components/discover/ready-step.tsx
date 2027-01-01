@@ -9,6 +9,7 @@ import { ownEntries } from "@/lib/activities/schema";
 import type { ConnectionView } from "@/lib/integrations/types";
 import type { ProfileView } from "@/lib/server/profile-view";
 import { cn } from "@/lib/cn";
+import { AiNote } from "@/components/skills/ai-note";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/status";
@@ -31,17 +32,20 @@ export function ReadyStep() {
   const router = useRouter();
   const [profile, setProfile] = useState<ProfileView | null>(null);
   const [connected, setConnected] = useState(0);
+  const [cloudflare, setCloudflare] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [p, c] = await Promise.all([
+      const [p, c, s] = await Promise.all([
         api<ProfileView>("/api/profile"),
         api<{ connections: ConnectionView[] }>("/api/connect").catch(() => ({ connections: [] })),
+        api<{ cloudflare?: boolean }>("/api/analysis/skills"),
       ]);
       setProfile(p);
+      setCloudflare(!!s.cloudflare);
       setConnected(c.connections.filter((x) => x.status === "connected").length);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "We couldn't load your answers.");
@@ -55,6 +59,11 @@ export function ReadyStep() {
 
   if (error) return <ErrorState message={error} action={<Button onClick={load}>Try again</Button>} />;
   if (!profile) return <LoadingState message="Gathering what you've shared…" />;
+
+  const start = (ai: boolean) => {
+    setStarting(true);
+    router.push(ai ? "/skills?run=1" : "/skills?run=1&ai=0");
+  };
 
   const e = profile.experience;
   const stories = e.education.length + e.formalWork.length + e.informalWork.length + e.hobbies.length + e.community.length + e.achievements.length;
@@ -144,13 +153,11 @@ export function ReadyStep() {
               className="mt-6 w-full bg-terracotta text-espresso-900 hover:bg-terracotta-600 hover:text-paper"
               disabled={!ready}
               loading={starting}
-              onClick={() => {
-                setStarting(true);
-                router.push("/skills?run=1");
-              }}
+              onClick={() => start(true)}
             >
               <Sparkles className="size-4" aria-hidden /> Discover my skills
             </Button>
+            {cloudflare && ready ? <AiNote dark onWithoutAi={() => start(false)} /> : null}
           </div>
         </div>
       </div>

@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api-client";
 import { briefly } from "@/lib/dashboard/summary";
 import { manualSkills, type SkillReview, type StoredSkillAnalysis } from "@/lib/skills/schema";
 import { AddSkillCard } from "./add-skill-card";
+import { AiNote } from "./ai-note";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/status";
@@ -14,8 +15,11 @@ import { SkillReviewCard, type ReviewAction } from "./skill-review-card";
 import { SkillsOverview } from "./skills-overview";
 import { AnalysisSources } from "./analysis-sources";
 
-type SkillsResponse = { result: StoredSkillAnalysis | null; review: SkillReview; stale: boolean; ready?: boolean; mode: "live" | "demo" };
+type SkillsResponse = { result: StoredSkillAnalysis | null; review: SkillReview; stale: boolean; ready?: boolean; mode: "live" | "demo"; /** Cloudflare can read this person's answers. */ cloudflare?: boolean };
 
+/** What to tell the person, with a short code that helps the SkillBridge team find the cause. */
+const aiReason = (code = "") =>
+  code === "daily-limit" ? "You've used today's 3 AI readings. Try again tomorrow." : code === "429" ? "It's busy or out of free readings for today. Try again later." : `Try again later. (Code: ${code || "unknown"})`;
 
 export function SkillsView() {
   const [data, setData] = useState<SkillsResponse | null>(null);
@@ -46,9 +50,11 @@ export function SkillsView() {
   useEffect(() => {
     if (autoRunChecked.current || !data) return;
     autoRunChecked.current = true;
-    if (new URLSearchParams(window.location.search).get("run") !== "1") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("run") !== "1") return;
+    const ai = params.get("ai") !== "0";
     window.history.replaceState(null, "", "/skills");
-    if (data.ready !== false && (!data.result || data.stale)) void run(false);
+    if (data.ready !== false && (!data.result || data.stale || (data.cloudflare && ai !== (data.result.mode === "live")))) void run(false, ai);
   }, [data]);
 
 
@@ -66,11 +72,11 @@ export function SkillsView() {
     }
   }
 
-  async function run(force: boolean) {
+  async function run(force: boolean, ai = true) {
     setRunning(true);
     setRunError(null);
     try {
-      setData(await api<SkillsResponse>("/api/analysis/skills", { method: "POST", body: { force } }));
+      setData(await api<SkillsResponse>("/api/analysis/skills", { method: "POST", body: { force, ai } }));
     } catch (e) {
       setRunError(e instanceof ApiError ? e.message : "Something went wrong during the analysis. Please try again.");
     } finally {
@@ -95,7 +101,31 @@ export function SkillsView() {
   const demoBanner =
     data.mode === "demo" ? (
       <Notice tone="gold" className="mb-8">
-        <strong className="font-semibold">Sample results</strong> from simple rules.
+        {data.result?.aiBusy ? (
+          <>
+            <strong className="font-semibold">The AI couldn&rsquo;t answer</strong>, so these come from simple rules. {aiReason(data.result.aiCode)}
+          </>
+        ) : data.cloudflare && data.result ? (
+          <>
+            <strong className="font-semibold">These come from simple rules.</strong> AI can understand your own words better.
+          </>
+        ) : (
+          <>
+            <strong className="font-semibold">Sample results</strong> from simple rules.
+          </>
+        )}
+        {data.cloudflare && data.result ? (
+          <div>
+            <button type="button" className="mt-2 font-semibold text-terracotta-700 underline underline-offset-4" onClick={() => run(true)}>
+              {data.result.aiBusy ? "Try the AI again" : "Find my skills with AI"}
+            </button>
+            {data.result.aiBusy ? null : <p className="mt-2 text-xs text-muted">An AI run by Cloudflare, a US company, will read what you&rsquo;ve shared. We leave out phone numbers, emails and links.</p>}
+          </div>
+        ) : null}
+      </Notice>
+    ) : data.result?.aiBusy ? (
+      <Notice tone="gold" className="mb-8">
+        <strong className="font-semibold">The AI couldn&rsquo;t answer</strong>, so we kept your last results. {aiReason(data.result.aiCode)}
       </Notice>
     ) : null;
 
@@ -131,6 +161,7 @@ export function SkillsView() {
           <Button size="lg" className="mt-8" onClick={() => run(false)}>
             Discover my skills
           </Button>
+          {data.cloudflare ? <AiNote onWithoutAi={() => run(false, false)} /> : null}
         </div>
         <details className="mt-6 text-sm">
           <summary className="cursor-pointer font-semibold text-terracotta-700">See what we&rsquo;ll read</summary>
@@ -160,7 +191,10 @@ export function SkillsView() {
       {errorPanel}
       {data.stale ? (
         <Notice className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <span>You&rsquo;ve added new information. Update your skills to include it. Your choices are kept.</span>
+          <div>
+            <p>You&rsquo;ve added new information. Update your skills to include it. Your choices are kept.</p>
+            {data.cloudflare ? <AiNote onWithoutAi={() => run(false, false)} /> : null}
+          </div>
           <Button variant="secondary" onClick={() => run(false)}>
             Update analysis
           </Button>

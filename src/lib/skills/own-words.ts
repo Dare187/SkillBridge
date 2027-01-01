@@ -59,13 +59,14 @@ export const ownWordsRules: OwnWordsRule[] = [
   { name: "Languages and translation", category: "Communication and interpersonal", pattern: /\b(translat\w*|interpret(?:er|ing)|sign language|speak (?:yoruba|igbo|hausa|french|spanish|arabic|pidgin|\w+ languages?))\b/i, explanation: "You work across languages, which helps in customer, community and media work." },
 ];
 
-const tradeNames = new Set(ownWordsRules.filter((r) => r.trade).map((r) => r.name.toLowerCase()));
+const trades = ownWordsRules.filter((r) => r.trade);
 
 /** Marks skills named from the person's own sentence, so career rules treat them like a trade. */
 export const NAMED_FROM_WORDS = "You told us you do this, so we named the skill from your own words. Edit the name if it isn't quite right.";
 
 /** Skills to match to work by what they are, not by their broad category. */
-export const isTradeSkill = (s: { name: string; explanation?: string }) => tradeNames.has(s.name.toLowerCase()) || s.explanation === NAMED_FROM_WORDS;
+export const isTradeSkill = (s: { name: string; explanation?: string }) =>
+  trades.some((r) => r.name.toLowerCase() === s.name.toLowerCase() || r.pattern.test(s.name)) || s.explanation === NAMED_FROM_WORDS;
 
 /** "I can't sew" and "I want to learn baking" aren't skills. */
 const NOT_A_SKILL = /\b(?:can'?t|cannot|can not|don'?t|do not|didn'?t|never|haven'?t|have not|not (?:good|able)|no experience|want(?:ed)? to|hope to|would (?:like|love) to|wish|planning to|plan to|will learn|going to learn)\b/i;

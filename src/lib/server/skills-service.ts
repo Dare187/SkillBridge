@@ -6,9 +6,11 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { getDb, schema } from "@/lib/db";
 import type { ProfileRow } from "@/lib/db/schema";
 import { AI_MODEL, AiError, aiMode, anthropic, toAiError } from "@/lib/ai/client";
-import { canShareEvidence } from "@/lib/about/schema";
+import { canShareEvidence, isMinor, type About } from "@/lib/about/schema";
+import { cloudflareReady } from "@/lib/ai/cloudflare";
 import { discoveryReadiness } from "@/lib/discovery/readiness";
 import { buildDemoAnalysis } from "@/lib/skills/demo";
+import { cloudflareSkillAnalysis } from "@/lib/skills/cloudflare";
 import { buildSkillsUserMessage, SKILLS_SYSTEM_PROMPT } from "@/lib/skills/prompt";
 import {
   modelSkillAnalysisSchema,
@@ -27,6 +29,18 @@ const KIND = "skills";
 /** Raise this when lib/skills/demo.ts or own-words.ts changes, so people are offered a fresh result. */
 const RULES_VERSION = 2;
 const DAILY_LIMIT = Number(process.env.SKILLBRIDGE_DAILY_ANALYSIS_LIMIT ?? 10);
+/** Cloudflare's free allowance is shared by everyone, so each person gets a few AI readings a day; after that the rules answer. */
+const CLOUDFLARE_DAILY_LIMIT = 3;
+
+/**
+ * What finds this person's skills. Cloudflare's services aren't meant for under-18s, so only adults' words go to it,
+ * never those of someone under 18 or whose age we don't know. The fictional demo profile never uses it.
+ */
+export function skillsEngine(about: About): "anthropic" | "cloudflare" | "rules" {
+  if (aiMode() === "live") return "anthropic";
+  return cloudflareReady() && !about.demo && !!about.ageBand && !isMinor(about.ageBand) ? "cloudflare" : "rules";
+}
+
 /** The API accepts base64 images up to 5 MB, which is about 3.7 MB of raw bytes. */
 const MAX_IMAGE_BYTES = 3_700_000;
 
@@ -119,12 +133,12 @@ export function skillReview(row: ProfileRow): SkillReview {
   return parsed.success ? parsed.data : {};
 }
 
-async function analysesToday(profileId: string): Promise<number> {
+async function analysesToday(profileId: string, mode?: "live"): Promise<number> {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const row = await (await getDb())
     .select({ n: count() })
     .from(schema.analyses)
-    .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND), gte(schema.analyses.createdAt, since)))
+    .where(and(eq(schema.analyses.profileId, profileId), eq(schema.analyses.kind, KIND), gte(schema.analyses.createdAt, since), mode ? eq(schema.analyses.mode, mode) : undefined))
     .limit(1)
     .then((r) => r[0]);
   return row?.n ?? 0;
@@ -177,13 +191,16 @@ async function callModel(input: DiscoveryInput, sources: EvidenceSource[], image
  * Run (or reuse) the skills analysis for a profile. AI output is validated against the
  * person's own words before it is stored; one retry is made if validation fails.
  */
-export async function runSkillAnalysis(row: ProfileRow, { force = false }: { force?: boolean } = {}): Promise<StoredSkillAnalysis> {
+export async function runSkillAnalysis(row: ProfileRow, { force = false, ai = true }: { force?: boolean; /** False when the person asked for no AI. */ ai?: boolean } = {}): Promise<StoredSkillAnalysis> {
   const input = await discoveryInput(row);
-  if (!discoveryReadiness(input.experience, input.activities, (await profileView(row)).about).ready) {
+  const { about } = await profileView(row);
+  if (!discoveryReadiness(input.experience, input.activities, about).ready) {
     throw new AiError("Discovery not ready", "Please tell us what you've done first, then we can look for your skills.", 409);
   }
 
-  const mode = aiMode();
+  const engine = skillsEngine(about);
+  const useCloudflare = engine === "cloudflare" && ai;
+  let mode: "live" | "demo" = engine === "anthropic" || useCloudflare ? "live" : "demo";
   const hash = inputHash(input);
   const existing = await latestSkillAnalysis(row.id);
   if (!force && existing && existing.inputHash === hash && existing.mode === mode) return existing;
@@ -194,7 +211,16 @@ export async function runSkillAnalysis(row: ProfileRow, { force = false }: { for
 
   const sources = collectSources(input);
   let validated: ReturnType<typeof validateSkillAnalysis> = null;
-  if (mode === "demo") {
+  let aiCode: string | undefined = "daily-limit";
+  if (useCloudflare) {
+    if ((await analysesToday(row.id, "live")) < CLOUDFLARE_DAILY_LIMIT) ({ value: validated, code: aiCode } = await cloudflareSkillAnalysis(sources, about));
+    // Never swap an AI result for the same answers with a weaker one from the rules.
+    if (!validated && existing?.mode === "live" && existing.inputHash === hash) return { ...existing, aiBusy: true, aiCode };
+    if (!validated) mode = "demo";
+  }
+  if (validated) {
+    // Cloudflare answered.
+  } else if (mode === "demo") {
     validated = validateSkillAnalysis(buildDemoAnalysis(sources), sources);
   } else {
     try {
@@ -225,6 +251,7 @@ export async function runSkillAnalysis(row: ProfileRow, { force = false }: { for
     version: 3,
     analysis: validated.analysis,
     mode,
+    ...(useCloudflare ? (mode === "live" ? { engine: "cloudflare" as const } : { aiBusy: true, aiCode }) : {}),
     inputHash: hash,
     createdAt: new Date().toISOString(),
     removedClaims: validated.removedClaims,
